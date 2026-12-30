@@ -122,7 +122,9 @@ class _RecentPageState extends State<RecentPage> {
             title: GnPageTitle(t.home.titles.home),
             actions: const [
               NewNoteButton(),
+              SizedBox(width: 4),
               HomeLayoutButton(),
+              SizedBox(width: 8),
               SyncingButton(),
               SizedBox(width: 8),
             ],

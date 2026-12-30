@@ -158,7 +158,9 @@ class _ToolbarButton extends StatelessWidget {
     final solid = ink.of(colorScheme);
     final selectedBgColor = solid;
     final bgColor = selected ? selectedBgColor : gnSoftInk(colorScheme, solid);
-    final iconColor = selected ? gnOnInk(solid) : solid;
+    final iconColor = selected
+        ? gnOnInk(solid)
+        : gnReadableInk(solid, bgColor, contrast: 3);
     final fgColor = selected ? gnOnInk(solid) : colorScheme.onSurface;
     return AspectRatio(
       aspectRatio: platform.isCupertino ? 1.5 : 1.4,
@@ -167,6 +169,7 @@ class _ToolbarButton extends StatelessWidget {
           color: bgColor,
           shape: GnKeyBorder(
             lipColor: gnLipInk(colorScheme, solid, solid: selected),
+            lip: selected ? 3 : 2,
             borderRadius: borderRadius,
           ),
         ),
@@ -197,7 +200,7 @@ class _ToolbarButton extends StatelessWidget {
                   child: Text(
                     destination.label,
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 11,
                       fontWeight: .w700,
                       height: 1,
                       overflow: .clip,

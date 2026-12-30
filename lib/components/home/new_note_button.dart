@@ -173,16 +173,18 @@ class NewNoteButton extends StatelessWidget {
           key: const Key('gn-new'),
           onPressed: () =>
               controller.isOpen ? controller.close() : controller.open(),
-          // a pill, and a key like the rest
+          // the same shape and height as the keys beside it
           style:
               gnKeyStyle(
                 ColorScheme.of(context),
                 ColorScheme.of(context).primary,
                 solid: true,
                 lip: 4,
-                radius: 24,
+                radius: 14,
               ).copyWith(
-                minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
+                minimumSize: const WidgetStatePropertyAll(
+                  Size(0, GnButton.height),
+                ),
                 padding: WidgetStatePropertyAll(
                   .fromLTRB(compact ? 10 : 18, 0, compact ? 10 : 18, 4),
                 ),

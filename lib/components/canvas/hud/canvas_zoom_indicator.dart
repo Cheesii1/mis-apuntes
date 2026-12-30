@@ -18,10 +18,12 @@ class CanvasZoomIndicator extends StatelessWidget {
           color: gnSoftInk(colorScheme, ink),
           shape: GnKeyBorder(
             lipColor: gnLipInk(colorScheme, ink),
+            lip: 2,
             borderRadius: const .all(.circular(10)),
           ),
         ),
-        padding: const .fromLTRB(9, 6, 9, 9),
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 40),
+        padding: const .fromLTRB(9, 10, 9, 12),
         child: Text(
           '${scale.toStringAsFixed(1)}x',
           style: TextStyle(color: colorScheme.onSurface, fontWeight: .w700),

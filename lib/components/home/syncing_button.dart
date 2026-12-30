@@ -55,7 +55,7 @@ class const SyncingButton({super.key}) extends HookWidget {
 
     final colors = ColorScheme.of(context);
     final compact = MediaQuery.sizeOf(context).width < 500;
-    final size = Size(compact ? 42 : 76, compact ? 42 : GnButton.height);
+    final size = Size(compact ? 44 : 76, compact ? 48 : GnButton.height);
     final onTap = stows.loggedIn
         ? onPressed
         : (debugForceButtonActive ? () {} : null);
@@ -100,20 +100,11 @@ class const SyncingButton({super.key}) extends HookWidget {
             ),
           ),
           if (!compact)
-            Text(
+            GnKeyName(
               'Sincronizar',
-              maxLines: 1,
-              softWrap: false,
-              textScaler: TextScaler.noScaling,
-              style: TextStyle(
-                color: onTap == null
-                    ? colors.onSurface.withValues(alpha: 0.32)
-                    : colors.onSurface,
-                fontSize: 10,
-                height: 1.25,
-                fontWeight: .w700,
-                letterSpacing: -0.1,
-              ),
+              color: onTap == null
+                  ? colors.onSurface.withValues(alpha: 0.32)
+                  : colors.onSurface,
             ),
         ],
       ),

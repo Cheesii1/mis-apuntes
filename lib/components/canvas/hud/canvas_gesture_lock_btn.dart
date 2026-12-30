@@ -25,27 +25,43 @@ class CanvasGestureLockBtn extends StatelessWidget {
     final colorScheme = ColorScheme.of(context);
     final ink = GnInk.slate.of(colorScheme);
     final content = lock ? gnOnInk(ink) : ink;
-    return GestureDetector(
-      onTap: () => setLock(!lock),
-      child: Container(
-        decoration: ShapeDecoration(
-          color: lock ? ink : gnSoftInk(colorScheme, ink),
-          shape: GnKeyBorder(
-            lipColor: gnLipInk(colorScheme, ink, solid: lock),
-            borderRadius: const .all(.circular(10)),
-          ),
-        ),
-        padding: const .fromLTRB(6, 5, 6, 8),
-        child: Tooltip(
-          message: tooltip,
-          child: IconTheme.merge(
-            data: IconThemeData(color: content, size: 20, fill: 1),
-            child:
-                child ??
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
-                  child: Icon(icon, key: ValueKey(icon)),
+    return Semantics(
+      button: true,
+      toggled: lock,
+      child: Tooltip(
+        message: tooltip,
+        child: GestureDetector(
+          onTap: () => setLock(!lock),
+          // a finger-sized area around a smaller key, to cover less paper
+          behavior: .opaque,
+          child: SizedBox.square(
+            dimension: 48,
+            child: Center(
+              child: Container(
+                width: 40,
+                height: 40,
+                padding: const .only(bottom: 3),
+                decoration: ShapeDecoration(
+                  color: lock ? ink : gnSoftInk(colorScheme, ink),
+                  shape: GnKeyBorder(
+                    lipColor: gnLipInk(colorScheme, ink, solid: lock),
+                    lip: lock ? 3 : 2,
+                    borderRadius: const .all(.circular(10)),
+                  ),
                 ),
+                child: IconTheme.merge(
+                  data: IconThemeData(color: content, size: 20, fill: 1),
+                  child: Center(
+                    child:
+                        child ??
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 200),
+                          child: Icon(icon, key: ValueKey(icon)),
+                        ),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),

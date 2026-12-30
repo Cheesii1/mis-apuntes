@@ -58,8 +58,8 @@ class CanvasHud extends HookWidget {
         child: Stack(
           children: [
             Positioned(
-              top: 5,
-              left: 5,
+              top: 1,
+              left: 1,
               child: CanvasGestureLockBtn(
                 lock: zoomLock,
                 setLock: setZoomLock,
@@ -70,8 +70,8 @@ class CanvasHud extends HookWidget {
               ),
             ),
             Positioned(
-              top: 45,
-              left: 5,
+              top: 49,
+              left: 1,
               child: CanvasGestureLockBtn(
                 lock: singleFingerPanLock,
                 setLock: setSingleFingerPanLock,
@@ -82,8 +82,8 @@ class CanvasHud extends HookWidget {
               ),
             ),
             Positioned(
-              top: 87,
-              left: 5,
+              top: 97,
+              left: 1,
               child: CanvasGestureLockBtn(
                 lock: axisAlignedPanLock,
                 setLock: setAxisAlignedPanLock,
