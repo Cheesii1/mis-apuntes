@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/save_indicator.dart';
@@ -51,7 +52,7 @@ void main() {
       );
 
       // undo the drawing
-      await tester.tap(find.byIcon(Icons.undo));
+      await tester.tap(find.byIcon(Symbols.undo_rounded));
       await tester.pumpAndSettle();
       expect(
         getSavingState(),
@@ -94,7 +95,7 @@ void main() {
         reason: 'Saving state should be "saved" after saving the file',
       );
 
-      await tester.tap(find.byIcon(Icons.undo));
+      await tester.tap(find.byIcon(Symbols.undo_rounded));
       await tester.pumpAndSettle();
       expect(
         getSavingState(),

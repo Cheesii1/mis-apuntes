@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
-import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/goodnotes/folder_style.dart';
 
@@ -214,7 +213,7 @@ Future<GnFolderAction?> showGnFolderMenu(
     GnFolderAction action,
     IconData icon,
     String label, [
-    Color color = Colors.white,
+    Color? color,
   ]) => PopupMenuItem(
     key: Key('gn-folder-action-${action.name}'),
     value: action,
@@ -235,7 +234,6 @@ Future<GnFolderAction?> showGnFolderMenu(
 
   return showMenu<GnFolderAction>(
     context: context,
-    color: GnColors.panel,
     position: RelativeRect.fromRect(
       overlay.globalToLocal(position) & Size.zero,
       Offset.zero & overlay.size,
@@ -247,7 +245,12 @@ Future<GnFolderAction?> showGnFolderMenu(
       item(.rename, Icons.edit_outlined, 'Cambiar nombre'),
       item(.move, Icons.drive_file_move_outline, 'Mover'),
       const PopupMenuDivider(),
-      item(.delete, Icons.delete_outline, 'Eliminar', Colors.redAccent),
+      item(
+        .delete,
+        Icons.delete_outline,
+        'Eliminar',
+        ColorScheme.of(context).error,
+      ),
     ],
   );
 }
@@ -270,7 +273,9 @@ Future<String?> showGnIconPicker(
         decoration: BoxDecoration(
           borderRadius: const .all(.circular(10)),
           border: Border.all(
-            color: (current ?? '') == name ? GnColors.accent : Colors.white24,
+            color: (current ?? '') == name
+                ? ColorScheme.of(context).primary
+                : ColorScheme.of(context).outlineVariant,
             width: (current ?? '') == name ? 3 : 1,
           ),
         ),
@@ -278,22 +283,19 @@ Future<String?> showGnIconPicker(
       ),
     );
 
-    return Theme(
-      data: gnPanelTheme(),
-      child: AlertDialog(
-        title: const Text('Icono de la carpeta'),
-        content: SizedBox(
-          width: 360,
-          child: SingleChildScrollView(
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                choice('', const Icon(Icons.block, color: Colors.white54)),
-                for (final MapEntry(:key, :value) in gnFolderIcons.entries)
-                  choice(key, FaIcon(value, size: 22, color: Colors.white)),
-              ],
-            ),
+    return AlertDialog(
+      title: const Text('Icono de la carpeta'),
+      content: SizedBox(
+        width: 360,
+        child: SingleChildScrollView(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              choice('', const Icon(Icons.block)),
+              for (final MapEntry(:key, :value) in gnFolderIcons.entries)
+                choice(key, FaIcon(value, size: 22)),
+            ],
           ),
         ),
       ),
@@ -306,8 +308,7 @@ Future<String?> showGnIconPicker(
 Future<String?> showGnMoveFolderDialog(BuildContext context, String folder) =>
     showDialog<String>(
       context: context,
-      builder: (context) =>
-          Theme(data: gnPanelTheme(), child: _MoveFolderDialog(folder)),
+      builder: (context) => _MoveFolderDialog(folder),
     );
 
 class _MoveFolderDialog extends StatelessWidget {

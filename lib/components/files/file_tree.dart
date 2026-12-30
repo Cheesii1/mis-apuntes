@@ -1,122 +1,63 @@
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
+import 'package:saber/data/goodnotes/folder_style.dart';
 import 'package:saber/data/routes.dart';
 
-class const FileTree({super.key}) extends StatelessWidget {
+/// The folders, listed in the sidebar with their own colors. Notes are not
+/// listed here: they are already on screen.
+class const FileTree({super.key}) extends HookWidget {
   @override
   Widget build(BuildContext context) {
-    return const SingleChildScrollView(
-      scrollDirection: .vertical,
-      child: Padding(
-        padding: .directional(start: 12, top: 12, bottom: 12),
-        child: _FileTreeDir(path: null),
-      ),
-    );
-  }
-}
-
-class const _FileTreeDir({required final String? path}) extends HookWidget {
-  @override
-  Widget build(BuildContext context) {
-    final areChildrenVisible = useState(path == null);
-    final streamSnapshot = useStream(
+    final written = useStream(
       FileManager.fileWriteStream.stream,
       preserveState: true,
     );
-    final refreshFuture = useMemoized(() async {
-      final children = await FileManager.getChildrenOfDirectory(path ?? '/');
-      if (children != null) areChildrenVisible.value |= children.onlyOneChild();
-      return children;
-    }, [streamSnapshot.data]);
-    final children = useFuture(refreshFuture, preserveState: true).data;
+    final folders = useFuture(
+      useMemoized(
+        () async =>
+            (await FileManager.getChildrenOfDirectory('/'))?.directories ??
+            const <String>[],
+        [written.data],
+      ),
+      preserveState: true,
+    ).data;
+    if (folders == null || folders.isEmpty) return const SizedBox.shrink();
 
-    final colorScheme = ColorScheme.of(context);
-    return Column(
-      crossAxisAlignment: .start,
+    final colors = ColorScheme.of(context);
+    return ListView(
+      padding: .zero,
       children: [
-        if (path != null)
+        for (final folder in folders)
           InkWell(
-            borderRadius: const .all(.circular(8)),
-            onTap: () => areChildrenVisible.value = !areChildrenVisible.value,
-            child: Row(
-              children: [
-                Icon(
-                  areChildrenVisible.value ? Icons.folder_open : Icons.folder,
-                  color: colorScheme.primary,
-                  size: 25,
-                ),
-                const SizedBox(width: 5),
-                Expanded(
-                  child: Text(
-                    path!.substring(path!.lastIndexOf('/') + 1),
-                    style: TextTheme.of(context).bodyMedium
-                        ?.copyWith(fontSize: 14),
-                    overflow: .ellipsis,
+            key: Key('gn-sidebar-folder-$folder'),
+            borderRadius: const .all(.circular(10)),
+            onTap: () => context.go(HomeRoutes.browseFilePath('/$folder')),
+            child: Padding(
+              padding: const .symmetric(horizontal: 12, vertical: 9),
+              child: Row(
+                spacing: 12,
+                children: [
+                  Icon(
+                    Symbols.folder_rounded,
+                    fill: 1,
+                    size: 20,
+                    color: GnFolderStyle.read('/$folder').shownColor,
                   ),
-                ),
-              ],
+                  Expanded(
+                    child: Text(
+                      folder,
+                      maxLines: 1,
+                      overflow: .ellipsis,
+                      style: TextStyle(fontSize: 14, color: colors.onSurface),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        if (areChildrenVisible.value && children != null)
-          Stack(
-            children: [
-              if (path != null)
-                Positioned.directional(
-                  top: 8,
-                  bottom: 8,
-                  start: 0,
-                  textDirection: Directionality.of(context),
-                  child: const VerticalDivider(width: 24),
-                ),
-              Padding(
-                padding: path != null ? const .directional(start: 24) : .zero,
-                child: Column(
-                  crossAxisAlignment: .start,
-                  children: [
-                    for (var i = 0; i < children.directories.length; i++)
-                      _FileTreeDir(
-                        path: "${path ?? ""}/${children.directories[i]}",
-                      ),
-                    for (var i = 0; i < children.files.length; i++)
-                      _FileTreeFile(path: "${path ?? ""}/${children.files[i]}"),
-                  ],
-                ),
-              ),
-            ],
-          ),
-      ],
-    );
-  }
-}
-
-class const _FileTreeFile({required final String path}) extends HookWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: .start,
-      children: [
-        InkWell(
-          borderRadius: const .all(.circular(8)),
-          onTap: () {
-            context.push(RoutePaths.editFilePath(path));
-          },
-          child: Row(
-            children: [
-              const Icon(Icons.insert_drive_file, size: 25),
-              const SizedBox(width: 5),
-              Expanded(
-                child: Text(
-                  path.substring(path.lastIndexOf('/') + 1),
-                  style: TextTheme.of(context).bodyMedium
-                      ?.copyWith(fontSize: 14),
-                  overflow: .ellipsis,
-                ),
-              ),
-            ],
-          ),
-        ),
       ],
     );
   }

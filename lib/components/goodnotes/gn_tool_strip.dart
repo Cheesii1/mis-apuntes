@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/goodnotes/gn_color_popup.dart';
 import 'package:saber/components/goodnotes/gn_pen_popup.dart';
@@ -18,7 +18,16 @@ import 'package:saber/data/tools/select.dart';
 import 'package:saber/data/tools/shape_pen.dart';
 import 'package:saber/i18n/strings.g.dart';
 
-/// The options of the selected tool, floating under the tool row.
+/// The icon of each kind of pen, the same everywhere in the editor.
+IconData gnPenIcon(Pen pen) => switch (pen) {
+  Highlighter() => Symbols.stylus_highlighter_rounded,
+  Pencil() => Symbols.stylus_pencil_rounded,
+  _ when pen.icon == Pen.ballpointPenIcon => Symbols.stylus_pen_rounded,
+  _ => Symbols.stylus_fountain_pen_rounded,
+};
+
+/// The options of the selected tool: next to the tools, or in a row of their
+/// own when the screen is too narrow for both.
 class GnToolStrip extends StatefulWidget {
   const new({
     super.key,
@@ -61,15 +70,27 @@ class _GnToolStripState extends State<GnToolStrip> {
     widget.onChanged();
   }
 
-  static const _divider = SizedBox(
-    height: 24,
-    child: VerticalDivider(width: 13, color: Colors.white24),
+  static const _divider = GnDivider();
+
+  ColorScheme get _colors => ColorScheme.of(context);
+
+  /// Tinted when it is the chosen one, like the tools.
+  ButtonStyle _style(bool selected) => IconButton.styleFrom(
+    foregroundColor: selected ? _colors.primary : _colors.onSurface,
+    backgroundColor: selected ? _colors.primaryContainer : Colors.transparent,
+    shape: const RoundedRectangleBorder(borderRadius: .all(.circular(10))),
+    padding: .zero,
+    minimumSize: const Size(36, 40),
+    fixedSize: const Size(36, 40),
+    maximumSize: const Size(36, 40),
+    tapTargetSize: .shrinkWrap,
+    visualDensity: VisualDensity.standard,
   );
 
   Widget _penType({
     required String name,
     required String tooltip,
-    required Object? icon,
+    required IconData icon,
     required bool selected,
     required Pen Function() pen,
   }) => IconButton(
@@ -77,17 +98,8 @@ class _GnToolStripState extends State<GnToolStrip> {
     tooltip: tooltip,
     isSelected: selected,
     onPressed: () => selected ? _openPenSettings() : actions.setTool(pen()),
-    icon: Row(
-      mainAxisSize: .min,
-      children: [
-        FaIcon(icon! as FaIconData, size: 16),
-        if (selected) const Icon(Icons.keyboard_arrow_down, size: 14),
-      ],
-    ),
-    style: IconButton.styleFrom(
-      backgroundColor: selected ? GnColors.accent.withValues(alpha: 0.5) : null,
-      foregroundColor: Colors.white,
-    ),
+    icon: Icon(icon, size: 22, fill: selected ? 1 : 0),
+    style: _style(selected),
   );
 
   Future<void> _openPenSettings() async {
@@ -144,28 +156,28 @@ class _GnToolStripState extends State<GnToolStrip> {
         _penType(
           name: 'fountain',
           tooltip: t.editor.pens.fountainPen,
-          icon: Pen.fountainPenIcon,
+          icon: Symbols.stylus_fountain_pen_rounded,
           selected: pen.icon == Pen.fountainPenIcon,
           pen: Pen.fountainPen,
         ),
         _penType(
           name: 'ballpoint',
           tooltip: t.editor.pens.ballpointPen,
-          icon: Pen.ballpointPenIcon,
+          icon: Symbols.stylus_pen_rounded,
           selected: pen.icon == Pen.ballpointPenIcon,
           pen: Pen.ballpointPen,
         ),
         _penType(
           name: 'pencil',
           tooltip: t.editor.pens.pencil,
-          icon: Pencil.pencilIcon,
+          icon: Symbols.stylus_pencil_rounded,
           selected: pen is Pencil,
           pen: () => Pencil.currentPencil,
         ),
         _penType(
           name: 'highlighter',
           tooltip: t.editor.pens.highlighter,
-          icon: Highlighter.highlighterIcon,
+          icon: Symbols.stylus_highlighter_rounded,
           selected: highlighter,
           pen: () => Highlighter.currentHighlighter,
         ),
@@ -183,15 +195,15 @@ class _GnToolStripState extends State<GnToolStrip> {
                   pen.options.size = size;
                   pen.saveSettings();
                 }),
-          style: IconButton.styleFrom(
-            backgroundColor: pen.options.size == size ? Colors.white12 : null,
-          ),
+          style: _style(pen.options.size == size),
           icon: Container(
             width: 20,
             height: 2.0 + index * 2,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: .all(.circular(4)),
+            decoration: BoxDecoration(
+              color: pen.options.size == size
+                  ? _colors.primary
+                  : _colors.onSurface,
+              borderRadius: const .all(.circular(4)),
             ),
           ),
         ),
@@ -209,22 +221,25 @@ class _GnToolStripState extends State<GnToolStrip> {
     ];
   }
 
-  static Widget _outline({double radius = 0, double side = 15}) => Container(
-    width: side,
-    height: side,
-    decoration: BoxDecoration(
-      border: Border.all(color: Colors.white, width: 2),
-      borderRadius: .circular(radius),
+  /// Drawn in the color of the button, like the other icons.
+  static Widget _outline({double radius = 1, double side = 15}) => Builder(
+    builder: (context) => Container(
+      width: side,
+      height: side,
+      decoration: BoxDecoration(
+        border: Border.all(color: IconTheme.of(context).color!, width: 1.6),
+        borderRadius: .circular(radius),
+      ),
     ),
   );
 
   static Widget _shapeIcon(GnShape shape) => switch (shape) {
     .square => _outline(),
-    .circle => const Icon(Icons.circle_outlined, size: 20),
-    .triangle => const Icon(Icons.change_history, size: 20),
+    .circle => const Icon(Symbols.circle_rounded, size: 20),
+    .triangle => const Icon(Symbols.change_history_rounded, size: 20),
     .diamond => Transform.rotate(angle: pi / 4, child: _outline(side: 13)),
     .rounded => _outline(radius: 6),
-    .arrow => const Icon(Icons.north_east, size: 20),
+    .arrow => const Icon(Symbols.north_east_rounded, size: 20),
   };
 
   /// "Draw it and it gets straightened", then the shapes made by dragging.
@@ -241,11 +256,10 @@ class _GnToolStripState extends State<GnToolStrip> {
       isSelected: selected,
       onPressed: () => _changed(() => actions.setTool(tool())),
       icon: icon,
-      style: IconButton.styleFrom(
-        backgroundColor: selected
-            ? GnColors.accent.withValues(alpha: 0.5)
-            : null,
-        foregroundColor: Colors.white,
+      style: _style(selected).copyWith(
+        minimumSize: const WidgetStatePropertyAll(Size(32, 40)),
+        fixedSize: const WidgetStatePropertyAll(Size(32, 40)),
+        maximumSize: const WidgetStatePropertyAll(Size(32, 40)),
       ),
     );
 
@@ -253,7 +267,7 @@ class _GnToolStripState extends State<GnToolStrip> {
       button(
         name: 'auto',
         tooltip: t.editor.pens.shapePen,
-        icon: const Icon(Icons.gesture, size: 20),
+        icon: const Icon(Symbols.gesture_rounded, size: 20),
         selected: pen is ShapePen,
         tool: ShapePen.new,
       ),
@@ -289,11 +303,8 @@ class _GnToolStripState extends State<GnToolStrip> {
           child: Row(
             mainAxisSize: .min,
             children: [
-              Text(
-                partial ? 'Estándar' : 'De trazos',
-                style: const TextStyle(color: Colors.white),
-              ),
-              const Icon(Icons.arrow_drop_down, color: Colors.white),
+              Text(partial ? 'Estándar' : 'De trazos'),
+              const Icon(Symbols.keyboard_arrow_down_rounded, size: 18),
             ],
           ),
         ),
@@ -310,12 +321,14 @@ class _GnToolStripState extends State<GnToolStrip> {
             height: 14.0 + index * 7,
             decoration: BoxDecoration(
               shape: .circle,
-              color: Colors.white30,
+              color: stows.eraserSize.value == size
+                  ? _colors.primaryContainer
+                  : Colors.transparent,
               border: Border.all(
                 color: stows.eraserSize.value == size
-                    ? GnColors.accent
-                    : Colors.white54,
-                width: 2,
+                    ? _colors.primary
+                    : _colors.outline,
+                width: 1.6,
               ),
             ),
           ),
@@ -338,10 +351,9 @@ class _GnToolStripState extends State<GnToolStrip> {
       icon: Icon(icon, size: 18),
       label: Text(label),
       style: TextButton.styleFrom(
-        foregroundColor: Colors.white,
-        backgroundColor: rect == value
-            ? GnColors.accent.withValues(alpha: 0.5)
-            : null,
+        foregroundColor: rect == value ? _colors.primary : _colors.onSurface,
+        backgroundColor: rect == value ? _colors.primaryContainer : null,
+        shape: const RoundedRectangleBorder(borderRadius: .all(.circular(10))),
       ),
     );
     final included = {
@@ -354,20 +366,20 @@ class _GnToolStripState extends State<GnToolStrip> {
       type(
         name: 'freehand',
         label: 'Mano alzada',
-        icon: Icons.gesture,
+        icon: Symbols.gesture_rounded,
         value: false,
       ),
       type(
         name: 'rect',
         label: 'Rectangular',
-        icon: Icons.crop_square,
+        icon: Symbols.crop_square_rounded,
         value: true,
       ),
       _divider,
       PopupMenuButton<String>(
         key: const Key('gn-lasso-include'),
         tooltip: 'Qué incluir en la selección',
-        icon: const Icon(Icons.filter_list, color: Colors.white),
+        icon: const Icon(Symbols.filter_list_rounded),
         onSelected: (name) =>
             _changed(() => included[name]!.value = !included[name]!.value),
         itemBuilder: (context) => [
@@ -384,7 +396,7 @@ class _GnToolStripState extends State<GnToolStrip> {
           key: const Key('gn-lasso-paste'),
           tooltip: 'Pegar',
           onPressed: widget.onPaste,
-          icon: const Icon(Icons.content_paste, color: Colors.white),
+          icon: const Icon(Symbols.content_paste_rounded),
         ),
     ];
   }
@@ -399,11 +411,9 @@ class _GnToolStripState extends State<GnToolStrip> {
     };
     if (children.isEmpty) return const SizedBox.shrink();
 
-    return GnPill(
-      child: SingleChildScrollView(
-        scrollDirection: .horizontal,
-        child: Row(mainAxisSize: .min, children: children),
-      ),
+    return SingleChildScrollView(
+      scrollDirection: .horizontal,
+      child: Row(mainAxisSize: .min, children: children),
     );
   }
 }
@@ -422,31 +432,41 @@ class _ColorDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context);
     return InkResponse(
       onTap: onTap,
       radius: 20,
+      // the chosen color gets a ring around it, with a gap
       child: Container(
-        width: 26,
-        height: 26,
-        margin: const .symmetric(horizontal: 4, vertical: 8),
+        width: 30,
+        height: 30,
+        margin: const .symmetric(horizontal: 2, vertical: 5),
+        padding: const .all(2.5),
         decoration: BoxDecoration(
           shape: .circle,
-          color: color,
           border: Border.all(
-            color: selected ? Colors.white : Colors.white24,
-            width: selected ? 2 : 1,
+            color: selected ? colors.primary : Colors.transparent,
+            width: 2,
           ),
         ),
-        // the selected color can be changed: the arrow opens the palette
-        child: selected
-            ? Icon(
-                Icons.keyboard_arrow_down,
-                size: 18,
-                color: color.computeLuminance() > 0.5
-                    ? Colors.black
-                    : Colors.white,
-              )
-            : null,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: .circle,
+            color: color,
+            border: Border.all(color: colors.onSurface.withValues(alpha: 0.18)),
+          ),
+          // the selected color can be changed: the arrow opens the palette
+          child: selected
+              ? Icon(
+                  Symbols.keyboard_arrow_down_rounded,
+                  size: 17,
+                  weight: 600,
+                  color: color.computeLuminance() > 0.5
+                      ? Colors.black
+                      : Colors.white,
+                )
+              : null,
+        ),
       ),
     );
   }

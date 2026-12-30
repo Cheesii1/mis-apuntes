@@ -388,7 +388,7 @@ class Stows {
 
   final homeLayout = PlainStow(
     'homeLayout',
-    HomeLayout.masonryGrid,
+    HomeLayout.simpleGrid,
     codec: HomeLayout.codec,
     volatile: !_isOnMainIsolate,
   );

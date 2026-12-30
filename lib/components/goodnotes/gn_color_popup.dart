@@ -1,6 +1,5 @@
 import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:saber/components/goodnotes/gn_style.dart';
 
 /// The colors offered by the [GnColorPopup].
 const gnColorPresets = [
@@ -30,15 +29,12 @@ Future<Color?> showGnColorPopup(
 }) => showDialog<Color>(
   context: context,
   barrierColor: Colors.black12,
-  builder: (context) => Theme(
-    data: gnPanelTheme(),
-    child: Dialog(
-      alignment: .topCenter,
-      insetPadding: const .fromLTRB(16, 120, 16, 16),
-      child: SizedBox(
-        width: 320,
-        child: GnColorPopup(title: title, current: current, presets: presets),
-      ),
+  builder: (context) => Dialog(
+    alignment: .topCenter,
+    insetPadding: const .fromLTRB(16, 120, 16, 16),
+    child: SizedBox(
+      width: 320,
+      child: GnColorPopup(title: title, current: current, presets: presets),
     ),
   ),
 );
@@ -114,8 +110,8 @@ class _GnColorPopupState extends State<GnColorPopup> {
                         color: color,
                         border: Border.all(
                           color: color.toARGB32() == current
-                              ? GnColors.accent
-                              : Colors.white24,
+                              ? ColorScheme.of(context).primary
+                              : ColorScheme.of(context).outlineVariant,
                           width: color.toARGB32() == current ? 3 : 1,
                         ),
                       ),

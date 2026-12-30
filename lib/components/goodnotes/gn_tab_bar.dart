@@ -1,6 +1,6 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
-import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/data/prefs.dart';
 
 /// The home button and one tab per open document. The one of [currentPath]
@@ -34,17 +34,15 @@ class GnTabBar extends StatelessWidget {
     visualDensity: .compact,
     iconSize: 16,
     onPressed: () => onClose(path),
-    icon: const Icon(Icons.close, color: Colors.white70),
+    icon: const Icon(Symbols.close_rounded),
   );
 
-  Widget _current(bool closable) => Container(
+  // the open document's tab has the color of the toolbar, so they join
+  Widget _current(ColorScheme colors, bool closable) => Container(
     constraints: const BoxConstraints(maxWidth: 360),
-    height: 42,
+    height: 38,
     padding: const .only(left: 4, right: 4),
-    decoration: const BoxDecoration(
-      color: GnColors.toolRow,
-      borderRadius: _shape,
-    ),
+    decoration: BoxDecoration(color: colors.surface, borderRadius: _shape),
     child: Row(
       children: [
         Expanded(child: currentTab),
@@ -53,11 +51,11 @@ class GnTabBar extends StatelessWidget {
     ),
   );
 
-  Widget _other(String path) => Container(
+  Widget _other(ColorScheme colors, String path) => Container(
     constraints: const BoxConstraints(maxWidth: 200),
     height: 36,
     child: Material(
-      color: Colors.white10,
+      color: Colors.transparent,
       borderRadius: _shape,
       child: InkWell(
         key: Key('gn-tab-$path'),
@@ -71,7 +69,7 @@ class GnTabBar extends StatelessWidget {
                 p.basename(path),
                 maxLines: 1,
                 overflow: .ellipsis,
-                style: const TextStyle(color: Colors.white70),
+                style: TextStyle(color: colors.onSurfaceVariant),
               ),
             ),
             _close(path),
@@ -83,6 +81,7 @@ class GnTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context);
     return ValueListenableBuilder(
       valueListenable: stows.gnOpenTabs,
       builder: (context, paths, _) {
@@ -95,14 +94,14 @@ class GnTabBar extends StatelessWidget {
               key: const Key('gn-home'),
               tooltip: 'Pantalla de inicio',
               onPressed: onHome,
-              icon: const Icon(Icons.home_outlined, color: Colors.white),
+              icon: const Icon(Symbols.home_rounded),
             ),
-            if (!current) Flexible(flex: 2, child: _current(false)),
+            if (!current) Flexible(flex: 2, child: _current(colors, false)),
             for (final path in paths)
               if (path == currentPath)
-                Flexible(flex: 2, child: _current(true))
+                Flexible(flex: 2, child: _current(colors, true))
               else
-                Flexible(child: _other(path)),
+                Flexible(child: _other(colors, path)),
           ],
         );
       },

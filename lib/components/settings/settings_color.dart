@@ -32,7 +32,7 @@ class SettingsColor extends HookWidget {
   final ValueChanged<Color?>? afterChange;
 
   /// The last non-null color we know of.
-  static var _lastKnownColor = const Color(0xffffd32e);
+  static var _lastKnownColor = const Color(0xff2456e6);
 
   AdaptiveAlertDialog buildDialog(BuildContext context) {
     return AdaptiveAlertDialog(

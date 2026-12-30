@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -38,7 +39,7 @@ void main() {
           ),
         );
 
-        await tester.tap(find.byIcon(Icons.settings));
+        await tester.tap(find.byIcon(Symbols.settings_rounded));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 

@@ -1,6 +1,5 @@
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/highlighter.dart';
 import 'package:saber/data/tools/pen.dart';
@@ -13,13 +12,10 @@ Future<Pen?> showGnPenPopup(BuildContext context, {required Pen pen}) =>
     showDialog<Pen>(
       context: context,
       barrierColor: Colors.black12,
-      builder: (context) => Theme(
-        data: gnPanelTheme(),
-        child: Dialog(
-          alignment: .topCenter,
-          insetPadding: const .fromLTRB(16, 120, 16, 16),
-          child: SizedBox(width: 380, child: GnPenPopup(pen: pen)),
-        ),
+      builder: (context) => Dialog(
+        alignment: .topCenter,
+        insetPadding: const .fromLTRB(16, 120, 16, 16),
+        child: SizedBox(width: 380, child: GnPenPopup(pen: pen)),
       ),
     );
 
@@ -36,7 +32,7 @@ class _GnPenPopupState extends State<GnPenPopup> {
   Widget _type({
     required String name,
     required String label,
-    required Object icon,
+    required IconData icon,
     required bool selected,
     required Pen Function() pen,
   }) => Expanded(
@@ -47,13 +43,13 @@ class _GnPenPopupState extends State<GnPenPopup> {
       child: Container(
         padding: const .symmetric(vertical: 10, horizontal: 4),
         decoration: BoxDecoration(
-          color: selected ? Colors.white12 : null,
+          color: selected ? ColorScheme.of(context).primaryContainer : null,
           borderRadius: const .all(.circular(10)),
         ),
         child: Column(
           spacing: 6,
           children: [
-            FaIcon(icon as FaIconData, size: 18),
+            Icon(icon, size: 24, fill: selected ? 1 : 0),
             Text(
               label,
               textAlign: .center,
@@ -83,9 +79,8 @@ class _GnPenPopupState extends State<GnPenPopup> {
             height: 80,
             child: CustomPaint(
               painter: _PreviewPainter(
-                color: pen.color.computeLuminance() < 0.05
-                    ? Colors.white
-                    : pen.color,
+                // the stroke must show on the panel, whatever its color
+                color: _readable(pen.color, ColorScheme.of(context)),
                 width: pen.options.size.clamp(2, 24),
               ),
             ),
@@ -95,28 +90,28 @@ class _GnPenPopupState extends State<GnPenPopup> {
               _type(
                 name: 'fountain',
                 label: t.editor.pens.fountainPen,
-                icon: Pen.fountainPenIcon,
+                icon: Symbols.stylus_fountain_pen_rounded,
                 selected: pen.icon == Pen.fountainPenIcon,
                 pen: Pen.fountainPen,
               ),
               _type(
                 name: 'ballpoint',
                 label: t.editor.pens.ballpointPen,
-                icon: Pen.ballpointPenIcon,
+                icon: Symbols.stylus_pen_rounded,
                 selected: pen.icon == Pen.ballpointPenIcon,
                 pen: Pen.ballpointPen,
               ),
               _type(
                 name: 'pencil',
                 label: t.editor.pens.pencil,
-                icon: Pencil.pencilIcon,
+                icon: Symbols.stylus_pencil_rounded,
                 selected: pen is Pencil,
                 pen: () => Pencil.currentPencil,
               ),
               _type(
                 name: 'highlighter',
                 label: t.editor.pens.highlighter,
-                icon: Highlighter.highlighterIcon,
+                icon: Symbols.stylus_highlighter_rounded,
                 selected: pen is Highlighter,
                 pen: () => Highlighter.currentHighlighter,
               ),
@@ -183,4 +178,10 @@ class const _PreviewPainter({
   @override
   bool shouldRepaint(_PreviewPainter oldDelegate) =>
       color != oldDelegate.color || width != oldDelegate.width;
+}
+
+/// Black ink on a dark panel, or white on a light one, would be invisible.
+Color _readable(Color ink, ColorScheme colors) {
+  final contrast = ink.computeLuminance() - colors.surface.computeLuminance();
+  return contrast.abs() < 0.08 ? colors.onSurface : ink;
 }

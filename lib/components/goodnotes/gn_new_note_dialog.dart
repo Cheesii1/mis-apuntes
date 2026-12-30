@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/canvas_background_preview.dart';
-import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/data/goodnotes/new_note.dart';
 import 'package:saber/data/goodnotes/paper.dart';
 import 'package:saber/data/prefs.dart';
@@ -9,15 +8,12 @@ import 'package:saber/data/prefs.dart';
 Future<GnNewNote?> showGnNewNoteDialog(BuildContext context) =>
     showDialog<GnNewNote>(
       context: context,
-      builder: (context) => Theme(
-        data: gnPanelTheme(),
-        child: Dialog(
-          insetPadding: const .all(16),
-          clipBehavior: .antiAlias,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 900, maxHeight: 700),
-            child: const GnNewNoteDialog(),
-          ),
+      builder: (context) => Dialog(
+        insetPadding: const .all(16),
+        clipBehavior: .antiAlias,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900, maxHeight: 700),
+          child: const GnNewNoteDialog(),
         ),
       ),
     );
@@ -87,15 +83,23 @@ class _GnNewNoteDialogState extends State<GnNewNoteDialog> {
               width: 36,
               height: 50,
               decoration: BoxDecoration(
-                color: option == .none ? Colors.white10 : option.color,
+                color: option == .none
+                    ? ColorScheme.of(context).surfaceContainerHigh
+                    : option.color,
                 borderRadius: const .all(.circular(4)),
                 border: Border.all(
-                  color: option == cover ? GnColors.accent : Colors.white24,
+                  color: option == cover
+                      ? ColorScheme.of(context).primary
+                      : ColorScheme.of(context).outlineVariant,
                   width: option == cover ? 3 : 1,
                 ),
               ),
               child: option == .none
-                  ? const Icon(Icons.block, size: 18, color: Colors.white54)
+                  ? Icon(
+                      Icons.block,
+                      size: 18,
+                      color: ColorScheme.of(context).onSurfaceVariant,
+                    )
                   : null,
             ),
           ),

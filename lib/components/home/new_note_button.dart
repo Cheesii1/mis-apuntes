@@ -1,11 +1,10 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/goodnotes/gn_new_note_dialog.dart';
 import 'package:saber/components/home/new_folder_dialog.dart';
-import 'package:saber/components/navbar/bottom_navbar.dart';
-import 'package:saber/components/theming/saber_theme.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/routes.dart';
 import 'package:saber/i18n/strings.g.dart';
@@ -48,25 +47,23 @@ class _NewNoteButtonState extends State<NewNoteButton> {
           ? const CircleBorder()
           : const RoundedRectangleBorder(borderRadius: materialBorderRadius),
       dialRoot: (context, open, toggleChildren) {
-        final platform = Theme.of(context).platform;
-        return GlassyContainer(
-          height: 56,
-          borderRadius: platform.isCupertino ? null : materialBorderRadius,
-          child: AspectRatio(
-            aspectRatio: 1,
-            child: IconButton(
-              onPressed: toggleChildren,
-              tooltip: t.home.tooltips.newNote,
-              visualDensity: VisualDensity.compact,
-              style: IconButton.styleFrom(
-                padding: .zero,
-                shape: platform.isCupertino
-                    ? const CircleBorder()
-                    : const RoundedRectangleBorder(
-                        borderRadius: materialBorderRadius,
-                      ),
+        final colors = ColorScheme.of(context);
+        return Tooltip(
+          message: t.home.tooltips.newNote,
+          child: FilledButton.icon(
+            onPressed: toggleChildren,
+            icon: const Icon(Symbols.add_rounded, size: 22, weight: 500),
+            label: const Text('Nueva'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 52),
+              padding: const .symmetric(horizontal: 22),
+              elevation: 3,
+              shadowColor: colors.primary,
+              shape: const RoundedRectangleBorder(
+                borderRadius: materialBorderRadius,
               ),
-              icon: const Center(child: Icon(Icons.add)),
+              textStyle: TextTheme.of(context).labelLarge
+                  ?.copyWith(fontSize: 15, fontWeight: .w600),
             ),
           ),
         );
@@ -74,7 +71,7 @@ class _NewNoteButtonState extends State<NewNoteButton> {
       children: [
         if (widget.createFolder != null && widget.doesFolderExist != null)
           SpeedDialChild(
-            child: const Icon(Icons.create_new_folder_outlined),
+            child: const Icon(Symbols.create_new_folder_rounded),
             label: 'Carpeta',
             onTap: () => showDialog(
               context: context,
@@ -85,7 +82,7 @@ class _NewNoteButtonState extends State<NewNoteButton> {
             ),
           ),
         SpeedDialChild(
-          child: const Icon(Icons.menu_book_outlined),
+          child: const Icon(Symbols.menu_book_rounded),
           label: 'Bloc de notas',
           onTap: () async {
             final note = await showGnNewNoteDialog(context);
@@ -96,7 +93,7 @@ class _NewNoteButtonState extends State<NewNoteButton> {
           },
         ),
         SpeedDialChild(
-          child: const Icon(Icons.create),
+          child: const Icon(Symbols.edit_rounded),
           label: 'Nota rápida',
           onTap: () async {
             if (widget.path == null) {
@@ -111,7 +108,7 @@ class _NewNoteButtonState extends State<NewNoteButton> {
           },
         ),
         SpeedDialChild(
-          child: const Icon(Icons.note_add),
+          child: const Icon(Symbols.upload_file_rounded),
           label: t.home.create.importNote,
           onTap: () async {
             final file = await FilePicker.pickFile(type: FileType.any);

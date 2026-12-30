@@ -1756,7 +1756,7 @@ class EditorState extends State<Editor> implements GnSelectionActions {
         );
       },
       child: Scaffold(
-        backgroundColor: GnColors.surround,
+        backgroundColor: GnColors.desk(ColorScheme.of(context)),
         appBar:
             DynamicMaterialApp.isFullscreen &&
                 !stows.editorToolbarShowInFullscreen.value
@@ -1769,8 +1769,12 @@ class EditorState extends State<Editor> implements GnSelectionActions {
                 onAddPage: _showAddPage,
                 onStickers: _showStickers,
                 onMore: _showMenu,
-                onToggleOptions: gnPanels.toggleOptions,
+                // the bar changes height when the options row comes or goes
+                onToggleOptions: () => setState(gnPanels.toggleOptions),
                 onToggleExport: gnPanels.toggleExport,
+                panels: gnPanels,
+                onPaste: pasteSelection,
+                width: MediaQuery.sizeOf(context).width,
               ),
         body: body,
         floatingActionButton:
@@ -1790,43 +1794,40 @@ class EditorState extends State<Editor> implements GnSelectionActions {
 
   /// The tabs of the open documents; the current one can be renamed.
   Widget _titleRow() {
-    return Theme(
-      data: gnPanelTheme(),
-      child: Align(
-        alignment: .bottomLeft,
-        child: GnTabBar(
-          currentPath: _tabPath,
-          onOpen: _openTab,
-          onClose: _closeTab,
-          onHome: _goHome,
-          currentTab: Row(
-            children: [
-              // only shows up while there is something to save
-              SaveIndicator(
-                savingState: savingState,
-                triggerSave: saveToFile,
-                showBack: false,
-              ),
-              Expanded(
-                child: widget.customTitle != null
-                    ? Text(widget.customTitle!)
-                    : Form(
-                        key: _filenameFormKey,
-                        autovalidateMode: AutovalidateMode.onUserInteraction,
-                        child: TextFormField(
-                          decoration: const InputDecoration(
-                            border: InputBorder.none,
-                            isCollapsed: true,
-                          ),
-                          controller: filenameTextEditingController,
-                          onChanged: renameFile,
-                          autofocus: needsNaming,
-                          validator: _validateFilenameTextField,
+    return Align(
+      alignment: .bottomLeft,
+      child: GnTabBar(
+        currentPath: _tabPath,
+        onOpen: _openTab,
+        onClose: _closeTab,
+        onHome: _goHome,
+        currentTab: Row(
+          children: [
+            // only shows up while there is something to save
+            SaveIndicator(
+              savingState: savingState,
+              triggerSave: saveToFile,
+              showBack: false,
+            ),
+            Expanded(
+              child: widget.customTitle != null
+                  ? Text(widget.customTitle!)
+                  : Form(
+                      key: _filenameFormKey,
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      child: TextFormField(
+                        decoration: const InputDecoration(
+                          border: InputBorder.none,
+                          isCollapsed: true,
                         ),
+                        controller: filenameTextEditingController,
+                        onChanged: renameFile,
+                        autofocus: needsNaming,
+                        validator: _validateFilenameTextField,
                       ),
-              ),
-            ],
-          ),
+                    ),
+            ),
+          ],
         ),
       ),
     );
@@ -1897,21 +1898,18 @@ class EditorState extends State<Editor> implements GnSelectionActions {
         if (quill == null || currentTool != Tool.textEditing) {
           return const SizedBox.shrink();
         }
-        return Theme(
-          data: gnPanelTheme(),
-          child: Material(
-            color: GnColors.panel,
-            child: flutter_quill.QuillSimpleToolbar(
-              controller: quill.controller,
-              config: flutter_quill.QuillSimpleToolbarConfig(
-                // scrollable on Android and iOS
-                multiRowsDisplay: !Platform.isAndroid && !Platform.isIOS,
-                showUndo: false,
-                showRedo: false,
-                showFontSize: false,
-                showFontFamily: false,
-                showClearFormat: false,
-              ),
+        return Material(
+          color: ColorScheme.of(context).surface,
+          child: flutter_quill.QuillSimpleToolbar(
+            controller: quill.controller,
+            config: flutter_quill.QuillSimpleToolbarConfig(
+              // scrollable on Android and iOS
+              multiRowsDisplay: !Platform.isAndroid && !Platform.isIOS,
+              showUndo: false,
+              showRedo: false,
+              showFontSize: false,
+              showFontFamily: false,
+              showClearFormat: false,
             ),
           ),
         );
@@ -1938,23 +1936,20 @@ class EditorState extends State<Editor> implements GnSelectionActions {
     final page = coreInfo.pages[pageIndex];
     return showDialog<GnPaperChoice>(
       context: context,
-      builder: (context) => Theme(
-        data: gnPanelTheme(),
-        child: Dialog(
-          alignment: .topRight,
-          insetPadding: const .fromLTRB(16, 72, 16, 16),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: GnPaperPanel(
-              adding: adding,
-              pattern: coreInfo.backgroundPattern,
-              color: coreInfo.backgroundColor,
-              pageSize: page.size,
-              canResize: adding || page.isEmpty,
-              lineHeight: coreInfo.lineHeight,
-              lineThickness: coreInfo.lineThickness,
-              canImportPdf: Editor.canRasterPdf,
-            ),
+      builder: (context) => Dialog(
+        alignment: .topRight,
+        insetPadding: const .fromLTRB(16, 72, 16, 16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: GnPaperPanel(
+            adding: adding,
+            pattern: coreInfo.backgroundPattern,
+            color: coreInfo.backgroundColor,
+            pageSize: page.size,
+            canResize: adding || page.isEmpty,
+            lineHeight: coreInfo.lineHeight,
+            lineThickness: coreInfo.lineThickness,
+            canImportPdf: Editor.canRasterPdf,
           ),
         ),
       ),
@@ -2315,13 +2310,10 @@ class EditorState extends State<Editor> implements GnSelectionActions {
     if (coreInfo.readOnly) return;
     final sticker = await showDialog<GnPickedSticker>(
       context: context,
-      builder: (context) => Theme(
-        data: gnPanelTheme(),
-        child: const Dialog(
-          alignment: .topCenter,
-          insetPadding: .fromLTRB(16, 72, 16, 16),
-          child: SizedBox(width: 440, child: GnStickerPanel()),
-        ),
+      builder: (context) => const Dialog(
+        alignment: .topCenter,
+        insetPadding: .fromLTRB(16, 72, 16, 16),
+        child: SizedBox(width: 440, child: GnStickerPanel()),
       ),
     );
     if (sticker == null || !mounted || coreInfo.readOnly) return;

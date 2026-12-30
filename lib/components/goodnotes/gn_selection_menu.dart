@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/data/goodnotes/selection_ops.dart';
@@ -75,7 +76,7 @@ class _GnSelectionOverlayState extends State<GnSelectionOverlay> {
     String tooltip,
     IconData icon,
     VoidCallback onPressed, {
-    Color color = Colors.white,
+    Color? color,
   }) => IconButton(
     key: Key('gn-select-$key'),
     tooltip: tooltip,
@@ -117,33 +118,38 @@ class _GnSelectionOverlayState extends State<GnSelectionOverlay> {
                     _button(
                       'color',
                       t.editor.toolbar.toggleColors,
-                      Icons.palette_outlined,
+                      Symbols.palette_rounded,
                       actions.pickColor,
                     ),
-                    _button('cut', 'Cortar', Icons.content_cut, actions.cut),
+                    _button(
+                      'cut',
+                      'Cortar',
+                      Symbols.content_cut_rounded,
+                      actions.cut,
+                    ),
                     _button(
                       'duplicate',
                       t.editor.selectionBar.duplicate,
-                      Icons.control_point_duplicate,
+                      Symbols.control_point_duplicate_rounded,
                       actions.duplicate,
                     ),
                     _button(
                       'sticker',
                       'Crear pegatina',
-                      Icons.add_reaction_outlined,
+                      Symbols.add_reaction_rounded,
                       actions.createSticker,
                     ),
                     _button(
                       'delete',
                       t.editor.selectionBar.delete,
-                      Icons.delete_outline,
+                      Symbols.delete_rounded,
                       actions.delete,
-                      color: Colors.redAccent,
+                      color: ColorScheme.of(context).error,
                     ),
                     PopupMenuButton<VoidCallback>(
                       key: const Key('gn-select-more'),
                       tooltip: 'Más opciones',
-                      icon: const Icon(Icons.more_horiz, color: Colors.white),
+                      icon: const Icon(Symbols.more_horiz_rounded, size: 20),
                       onSelected: (action) => action(),
                       itemBuilder: (context) => [
                         PopupMenuItem(
@@ -183,14 +189,14 @@ class _GnSelectionOverlayState extends State<GnSelectionOverlay> {
                   width: 26,
                   height: 26,
                   decoration: BoxDecoration(
-                    color: GnColors.accent,
+                    color: ColorScheme.of(context).primary,
                     shape: .circle,
                     border: Border.all(color: Colors.white, width: 2),
                   ),
-                  child: const Icon(
-                    Icons.open_in_full,
-                    size: 13,
-                    color: Colors.white,
+                  child: Icon(
+                    Symbols.open_in_full_rounded,
+                    size: 14,
+                    color: ColorScheme.of(context).onPrimary,
                   ),
                 ),
               ),

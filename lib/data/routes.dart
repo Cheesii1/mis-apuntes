@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_to_regexp/path_to_regexp.dart';
@@ -42,7 +43,7 @@ abstract class HomeRoutes {
       destination: NavigationDestination(
         label: t.home.tabs.home,
         icon: const AdaptiveIcon(
-          icon: Icons.home,
+          icon: Symbols.home_rounded,
           cupertinoIcon: CupertinoIcons.house_fill,
         ),
       ),
@@ -52,7 +53,7 @@ abstract class HomeRoutes {
       destination: NavigationDestination(
         label: t.home.tabs.browse,
         icon: const AdaptiveIcon(
-          icon: Icons.folder,
+          icon: Symbols.folder_rounded,
           cupertinoIcon: CupertinoIcons.folder_fill,
         ),
       ),
@@ -62,7 +63,7 @@ abstract class HomeRoutes {
       destination: NavigationDestination(
         label: t.home.tabs.whiteboard,
         icon: const AdaptiveIcon(
-          icon: Icons.draw,
+          icon: Symbols.draw_rounded,
           cupertinoIcon: CupertinoIcons.pencil_outline,
         ),
       ),
@@ -72,7 +73,7 @@ abstract class HomeRoutes {
       destination: NavigationDestination(
         label: t.home.tabs.settings,
         icon: const AdaptiveIcon(
-          icon: Icons.settings,
+          icon: Symbols.settings_rounded,
           cupertinoIcon: CupertinoIcons.settings_solid,
         ),
       ),

@@ -1,9 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:keybinder/keybinder.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/goodnotes/gn_selection_menu.dart';
 import 'package:saber/components/goodnotes/gn_style.dart';
-import 'package:saber/components/goodnotes/gn_tool_strip.dart';
+import 'package:saber/components/goodnotes/gn_top_bar.dart';
 import 'package:saber/components/theming/dynamic_material_app.dart';
 import 'package:saber/components/toolbar/color_bar.dart';
 import 'package:saber/components/toolbar/export_bar.dart';
@@ -30,7 +31,8 @@ class GnPanels extends ChangeNotifier {
   }
 }
 
-/// The canvas with the floating tool options, undo/redo and export panels.
+/// The canvas, with the panels that open over it for a moment: export, the
+/// color bar and the size slider.
 class GnToolLayer extends StatefulWidget {
   const new({
     super.key,
@@ -101,44 +103,38 @@ class _GnToolLayerState extends State<GnToolLayer> {
   Widget build(BuildContext context) {
     final tool = actions.currentTool;
     if (tool is Select) panels.options = true;
+    // on wide screens undo and redo are in the top bar
+    final floatingHistory =
+        MediaQuery.sizeOf(context).width < GnTopBar.historyButtonsWidth;
 
     return ListenableBuilder(
       listenable: panels,
-      builder: (context, _) => LayoutBuilder(
-        builder: (context, constraints) {
-          final wide = constraints.maxWidth >= 900;
-          return Stack(
-            children: [
-              Positioned.fill(child: widget.child),
-              if (tool is Select)
-                Positioned.fill(
-                  child: GnSelectionOverlay(
-                    actions: widget.selection,
-                    repaint: widget.pageMoved,
-                  ),
-                ),
-              Positioned(
-                left: wide ? 56 : 8,
-                top: wide ? 8 : null,
-                bottom: wide ? null : 8,
-                child: _undoPill(),
+      builder: (context, _) => Stack(
+        children: [
+          Positioned.fill(child: widget.child),
+          if (tool is Select)
+            Positioned.fill(
+              child: GnSelectionOverlay(
+                actions: widget.selection,
+                repaint: widget.pageMoved,
               ),
-              Positioned(
-                top: 8,
-                left: wide ? 170 : 8,
-                right: wide ? 170 : 8,
-                child: Align(
-                  alignment: .topCenter,
-                  child: Column(
-                    mainAxisSize: .min,
-                    spacing: 6,
-                    children: _topPanels(tool),
-                  ),
-                ),
+            ),
+          if (floatingHistory)
+            Positioned(left: 8, bottom: 8, child: _undoPill()),
+          Positioned(
+            top: 8,
+            left: 8,
+            right: 8,
+            child: Align(
+              alignment: .topCenter,
+              child: Column(
+                mainAxisSize: .min,
+                spacing: 6,
+                children: _topPanels(tool),
               ),
-            ],
-          );
-        },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -160,12 +156,6 @@ class _GnToolLayerState extends State<GnToolLayer> {
     if (!panels.options || actions.textEditing) return const [];
 
     return [
-      GnToolStrip(
-        actions: actions,
-        onToggleSizeSlider: panels.toggleSizeSlider,
-        onChanged: panels.changed,
-        onPaste: widget.selection.pasteSelection,
-      ),
       if (panels.colors && tool is Pen)
         GnPill(
           child: ColorBar(
@@ -195,14 +185,14 @@ class _GnToolLayerState extends State<GnToolLayer> {
           onPressed: !actions.readOnly && actions.isUndoPossible
               ? actions.undo
               : null,
-          icon: const Icon(Icons.undo),
+          icon: const Icon(Symbols.undo_rounded),
         ),
         IconButton(
           tooltip: t.editor.toolbar.redo,
           onPressed: !actions.readOnly && actions.isRedoPossible
               ? actions.redo
               : null,
-          icon: const Icon(Icons.redo),
+          icon: const Icon(Symbols.redo_rounded),
         ),
       ],
     ),

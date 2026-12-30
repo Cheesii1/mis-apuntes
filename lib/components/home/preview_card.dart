@@ -9,6 +9,7 @@ import 'package:saber/components/home/sync_indicator.dart';
 import 'package:saber/data/constants.dart';
 import 'package:saber/data/extensions/color_extensions.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
+import 'package:saber/data/goodnotes/folder_style.dart';
 import 'package:saber/data/is_this_a_test.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/routes.dart';
@@ -104,6 +105,9 @@ class _PreviewCardState extends State<PreviewCard> {
         ? kSaberBorderWidthAccessible
         : kSaberBorderWidthInaccessible;
 
+    final file = FileManager.getFile('${widget.filePath}${Editor.extension}');
+    final modified = file.existsSync() ? file.lastModifiedSync() : null;
+
     final Widget card = MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
@@ -115,104 +119,116 @@ class _PreviewCardState extends State<PreviewCard> {
           children: [
             Flexible(
               fit: stows.homeLayout.value.fillVertical ? .tight : .loose,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    top: kSaberCardRadius,
-                    left: borderWidth,
-                    right: borderWidth,
-                    child: ColoredBox(
-                      color: InnerCanvas.defaultBackgroundColor.withInversion(
-                        invert,
+              child: Container(
+                clipBehavior: .antiAlias,
+                foregroundDecoration: BoxDecoration(
+                  borderRadius: const .all(.circular(kSaberCardRadius)),
+                  border: Border.all(
+                    color: widget.selected
+                        ? colorScheme.primary
+                        : colorScheme.outlineVariant,
+                    width: widget.selected ? 2 : borderWidth,
+                  ),
+                ),
+                decoration: BoxDecoration(
+                  color: InnerCanvas.defaultBackgroundColor.withInversion(
+                    invert,
+                  ),
+                  borderRadius: const .all(.circular(kSaberCardRadius)),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x141C2333),
+                      blurRadius: 10,
+                      offset: Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Stack(
+                  children: [
+                    ListenableBuilder(
+                      listenable: thumbnail,
+                      builder: (context, _) => AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 300),
+                        child: ConstrainedBox(
+                          key: ValueKey(thumbnail.updateCount),
+                          constraints: const BoxConstraints(
+                            minWidth: double.infinity,
+                            minHeight: 100,
+                          ),
+                          child: InvertWidget(
+                            invert: invert,
+                            child: thumbnail.doesImageExist
+                                ? Image(
+                                    image: thumbnail.image!,
+                                    alignment: .topCenter,
+                                    fit: .cover,
+                                  )
+                                : const _FallbackThumbnail(),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                  ListenableBuilder(
-                    listenable: thumbnail,
-                    builder: (context, _) => AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 300),
-                      child: ConstrainedBox(
-                        key: ValueKey(thumbnail.updateCount),
-                        constraints: const BoxConstraints(
-                          minWidth: double.infinity,
-                          minHeight: 100,
-                        ),
-                        child: Padding(
-                          padding: EdgeInsets.only(
-                            top: borderWidth,
-                            left: borderWidth,
-                            right: borderWidth,
+                    Positioned.fill(
+                      left: -1,
+                      top: -1,
+                      right: -1,
+                      bottom: -1,
+                      child: ValueListenableBuilder(
+                        valueListenable: expanded,
+                        builder: (context, expanded, child) => AnimatedOpacity(
+                          opacity: expanded ? 1 : 0,
+                          duration: const Duration(milliseconds: 200),
+                          child: IgnorePointer(
+                            ignoring: !expanded,
+                            child: child!,
                           ),
-                          child: ClipRRect(
-                            borderRadius: .only(
-                              topLeft: .circular(
-                                kSaberCardRadius - borderWidth,
+                        ),
+                        child: GestureDetector(
+                          onTap: _toggleCardSelection,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: .topCenter,
+                                end: .bottomCenter,
+                                colors: [
+                                  colorScheme.surface.withValues(alpha: 0.2),
+                                  colorScheme.surface.withValues(alpha: 0.8),
+                                  colorScheme.surface.withValues(alpha: 1),
+                                ],
                               ),
-                              topRight: .circular(
-                                kSaberCardRadius - borderWidth,
+                            ),
+                            child: ColoredBox(
+                              color: colorScheme.primary.withValues(
+                                alpha: 0.05,
                               ),
                             ),
-                            child: InvertWidget(
-                              invert: invert,
-                              child: thumbnail.doesImageExist
-                                  ? Image(
-                                      image: thumbnail.image!,
-                                      alignment: .topCenter,
-                                      fit: .cover,
-                                    )
-                                  : const _FallbackThumbnail(),
-                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  Positioned.fill(
-                    left: -1,
-                    top: -1,
-                    right: -1,
-                    bottom: -1,
-                    child: ValueListenableBuilder(
-                      valueListenable: expanded,
-                      builder: (context, expanded, child) => AnimatedOpacity(
-                        opacity: expanded ? 1 : 0,
-                        duration: const Duration(milliseconds: 200),
-                        child: IgnorePointer(
-                          ignoring: !expanded,
-                          child: child!,
-                        ),
-                      ),
-                      child: GestureDetector(
-                        onTap: _toggleCardSelection,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: .topCenter,
-                              end: .bottomCenter,
-                              colors: [
-                                colorScheme.surface.withValues(alpha: 0.2),
-                                colorScheme.surface.withValues(alpha: 0.8),
-                                colorScheme.surface.withValues(alpha: 1),
-                              ],
-                            ),
-                          ),
-                          child: ColoredBox(
-                            color: colorScheme.primary.withValues(alpha: 0.05),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  SyncIndicator(filePath: widget.filePath),
-                ],
+                    SyncIndicator(filePath: widget.filePath),
+                  ],
+                ),
               ),
             ),
+            // under the sheet, like the folders
             Padding(
-              padding: const .all(8),
+              padding: const .only(top: 8, left: 4, right: 4),
               child: Text(
                 widget.filePath.substring(widget.filePath.lastIndexOf('/') + 1),
-                maxLines: 2,
+                maxLines: 1,
                 overflow: .ellipsis,
+                textAlign: .center,
+                style: theme.textTheme.titleSmall,
+              ),
+            ),
+            Text(
+              modified == null ? '' : gnDate(modified),
+              maxLines: 1,
+              overflow: .ellipsis,
+              textAlign: .center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
               ),
             ),
           ],
@@ -225,15 +241,9 @@ class _PreviewCardState extends State<PreviewCard> {
       builder: (context, expanded, _) {
         return OpenContainer(
           clipBehavior: Clip.none,
-          closedColor: colorScheme.surface,
-          closedShape: RoundedRectangleBorder(
-            side: BorderSide(
-              color: expanded
-                  ? colorScheme.primary
-                  : colorScheme.onSurface.withValues(alpha: 0.12),
-              width: borderWidth,
-            ),
-            borderRadius: const .all(.circular(kSaberCardRadius)),
+          closedColor: Colors.transparent,
+          closedShape: const RoundedRectangleBorder(
+            borderRadius: .all(.circular(kSaberCardRadius)),
           ),
           closedElevation: 0,
           closedBuilder: (context, action) => card,

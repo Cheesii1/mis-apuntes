@@ -17,6 +17,7 @@ import 'package:saber/components/home/path_components.dart';
 import 'package:saber/components/home/rename_note_button.dart';
 import 'package:saber/components/home/sort_button.dart';
 import 'package:saber/components/home/syncing_button.dart';
+import 'package:saber/components/home/page_title.dart';
 import 'package:saber/components/theming/saber_theme.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/prefs.dart';
@@ -60,6 +61,18 @@ class _BrowsePageState extends State<BrowsePage> {
     selectedFiles.removeListener(_setState);
     fileWriteSubscription?.cancel();
     super.dispose();
+  }
+
+  /// The sidebar can open another folder while this page is on screen.
+  @override
+  void didUpdateWidget(BrowsePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialPath == oldWidget.initialPath) return;
+    final newPath = widget.initialPath == '/' ? null : widget.initialPath;
+    if (newPath == path) return;
+    path = newPath;
+    selectedFiles.value = [];
+    findChildrenOfPath();
   }
 
   StreamSubscription? fileWriteSubscription;
@@ -119,7 +132,6 @@ class _BrowsePageState extends State<BrowsePage> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
     final platform = Theme.of(context).platform;
     final crossAxisCount = MediaQuery.sizeOf(context).width ~/ 300 + 1;
     useListenable(stows.homeLayout);
@@ -129,25 +141,14 @@ class _BrowsePageState extends State<BrowsePage> {
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
-            collapsedHeight: kToolbarHeight,
-            expandedHeight: platform.isMaterialNative ? 200 - 8 : null,
             pinned: true,
-            scrolledUnderElevation: 1,
-            flexibleSpace: FlexibleSpaceBar(
-              title: Text(
-                t.home.titles.browse,
-                style: TextStyle(color: colorScheme.onSurface),
-              ),
-              centerTitle: false,
-              titlePadding: const EdgeInsetsDirectional.only(
-                start: 16,
-                bottom: 8, // less than other pages for path components
-              ),
-            ),
+            toolbarHeight: GnPageTitle.height,
+            title: GnPageTitle(t.home.titles.browse),
             actions: const [
               BrowseSortButton(),
               HomeLayoutButton(),
               SyncingButton(),
+              SizedBox(width: 8),
             ],
           ),
           SliverToBoxAdapter(

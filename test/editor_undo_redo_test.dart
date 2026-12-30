@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:golden_screenshot/golden_screenshot.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,13 +38,13 @@ void main() {
 
     IconButton getUndoBtn() => tester.widget<IconButton>(
       find.ancestor(
-        of: find.byIcon(Icons.undo),
+        of: find.byIcon(Symbols.undo_rounded),
         matching: find.byType(IconButton),
       ),
     );
     IconButton getRedoBtn() => tester.widget<IconButton>(
       find.ancestor(
-        of: find.byIcon(Icons.redo),
+        of: find.byIcon(Symbols.redo_rounded),
         matching: find.byType(IconButton),
       ),
     );
@@ -64,7 +65,7 @@ void main() {
     );
 
     // undo
-    await tester.tap(find.byIcon(Icons.undo));
+    await tester.tap(find.byIcon(Symbols.undo_rounded));
     await tester.pump();
     expect(editorState.coreInfo.pages.first.strokes, hasLength(0));
     expect(
@@ -74,7 +75,7 @@ void main() {
     );
 
     // redo
-    await tester.tap(find.byIcon(Icons.redo));
+    await tester.tap(find.byIcon(Symbols.redo_rounded));
     await tester.pump();
     expect(editorState.coreInfo.pages.first.strokes, hasLength(1));
     expect(
@@ -84,7 +85,7 @@ void main() {
     );
 
     // undo, then draw again
-    await tester.tap(find.byIcon(Icons.undo));
+    await tester.tap(find.byIcon(Symbols.undo_rounded));
     await tester.pump();
     expect(editorState.coreInfo.pages.first.strokes, hasLength(0));
     await drawOnEditor(tester);

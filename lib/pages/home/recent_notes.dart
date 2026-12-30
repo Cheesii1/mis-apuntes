@@ -14,6 +14,7 @@ import 'package:saber/components/home/new_note_button.dart';
 import 'package:saber/components/home/rename_note_button.dart';
 import 'package:saber/components/home/syncing_button.dart';
 import 'package:saber/components/home/welcome.dart';
+import 'package:saber/components/home/page_title.dart';
 import 'package:saber/components/theming/saber_theme.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/prefs.dart';
@@ -110,7 +111,6 @@ class _RecentPageState extends State<RecentPage> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
     final platform = Theme.of(context).platform;
     final crossAxisCount = MediaQuery.sizeOf(context).width ~/ 300 + 1;
     useListenable(stows.homeLayout);
@@ -118,26 +118,15 @@ class _RecentPageState extends State<RecentPage> {
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          SliverPadding(
-            padding: const .only(bottom: 8),
-            sliver: SliverAppBar(
-              collapsedHeight: kToolbarHeight,
-              expandedHeight: platform.isMaterialNative ? 200 : null,
-              pinned: true,
-              scrolledUnderElevation: 1,
-              flexibleSpace: FlexibleSpaceBar(
-                title: Text(
-                  t.home.titles.home,
-                  style: TextStyle(color: colorScheme.onSurface),
-                ),
-                centerTitle: false,
-                titlePadding: const EdgeInsetsDirectional.only(
-                  start: 16,
-                  bottom: 16,
-                ),
-              ),
-              actions: const [HomeLayoutButton(), SyncingButton()],
-            ),
+          SliverAppBar(
+            pinned: true,
+            toolbarHeight: GnPageTitle.height,
+            title: GnPageTitle(t.home.titles.home),
+            actions: const [
+              HomeLayoutButton(),
+              SyncingButton(),
+              SizedBox(width: 8),
+            ],
           ),
           if (failed) ...[
             const SliverSafeArea(sliver: SliverToBoxAdapter(child: Welcome())),

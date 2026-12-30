@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/canvas_background_preview.dart';
 import 'package:saber/components/canvas/inner_canvas.dart';
-import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/data/goodnotes/paper.dart';
 import 'package:saber/i18n/extensions/canvas_background_pattern_localized.dart';
 import 'package:sbn/canvas_background_pattern.dart';
@@ -192,8 +191,8 @@ class _GnPaperPanelState extends State<GnPaperPanel> {
                             shape: .circle,
                             border: Border.all(
                               color: option == color
-                                  ? GnColors.accent
-                                  : Colors.white38,
+                                  ? ColorScheme.of(context).primary
+                                  : ColorScheme.of(context).outline,
                               width: option == color ? 3 : 1,
                             ),
                           ),

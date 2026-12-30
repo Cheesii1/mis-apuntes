@@ -6,6 +6,9 @@ import 'package:sbn/font_fallbacks.dart';
 import 'package:yaru/yaru.dart';
 
 abstract class SaberTheme {
+  /// Ballpoint blue: the accent of Mis apuntes, unless the user picks one.
+  static const defaultSeed = Color(0xFF2456E6);
+
   static ThemeData createTheme(
     ColorScheme colorScheme,
     TargetPlatform platform,
@@ -21,7 +24,28 @@ abstract class SaberTheme {
       cardColor: colorScheme.surface,
       cardTheme: _Components.cardTheme(colorScheme),
       cupertinoOverrideTheme: _Components.cupertinoOverrideTheme,
-      appBarTheme: _Components.appBarTheme,
+      appBarTheme: platform.isCupertino
+          ? _Components.appBarTheme
+          : _Components.paperAppBarTheme(colorScheme),
+      scaffoldBackgroundColor: platform.isCupertino
+          ? null
+          : colorScheme.surfaceContainer,
+      dialogTheme: DialogThemeData(
+        backgroundColor: colorScheme.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(borderRadius: .all(.circular(20))),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: colorScheme.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: const .all(.circular(12)),
+          side: BorderSide(color: colorScheme.outlineVariant),
+        ),
+      ),
+      dividerTheme: DividerThemeData(color: colorScheme.outlineVariant),
+      // the weight of the Material Symbols used all over the app
+      iconTheme: IconThemeData(color: colorScheme.onSurface, weight: 300),
     );
   }
 
@@ -52,12 +76,57 @@ abstract class SaberTheme {
         dynamicSchemeVariant: .neutral,
       );
     } else {
-      colorScheme = ColorScheme.fromSeed(
-        brightness: brightness,
-        seedColor: seedColor,
-      );
+      colorScheme = paperColorScheme(seedColor, brightness);
     }
     return createTheme(colorScheme, platform);
+  }
+
+  /// White paper (or charcoal), neutral greys around it, and one accent:
+  /// nothing on screen is tinted except what can be tapped or is selected.
+  static ColorScheme paperColorScheme(Color seedColor, Brightness brightness) {
+    final light = brightness == .light;
+    final seeded = ColorScheme.fromSeed(
+      brightness: brightness,
+      seedColor: seedColor,
+    );
+    final primary = seedColor.toARGB32() == defaultSeed.toARGB32()
+        ? (light ? defaultSeed : const Color(0xFF8AA6FF))
+        : seeded.primary;
+    final surface = light ? Colors.white : const Color(0xFF1A1D23);
+    final soft = Color.alphaBlend(
+      primary.withValues(alpha: light ? 0.11 : 0.22),
+      surface,
+    );
+    final onSurface = light ? const Color(0xFF1C2333) : const Color(0xFFE7E9EE);
+
+    return seeded.copyWith(
+      primary: primary,
+      onPrimary: light ? Colors.white : const Color(0xFF0C1433),
+      primaryContainer: soft,
+      onPrimaryContainer: primary,
+      secondaryContainer: soft,
+      onSecondaryContainer: primary,
+      surface: surface,
+      surfaceTint: surface,
+      onSurface: onSurface,
+      onSurfaceVariant: light
+          ? const Color(0xFF5D6677)
+          : const Color(0xFF9CA5B5),
+      surfaceContainerLowest: light ? Colors.white : const Color(0xFF0D0F13),
+      surfaceContainerLow: surface,
+      // the background of the library, behind the pages
+      surfaceContainer: light
+          ? const Color(0xFFF5F6F8)
+          : const Color(0xFF121419),
+      surfaceContainerHigh: light
+          ? const Color(0xFFEDEFF3)
+          : const Color(0xFF23272F),
+      surfaceContainerHighest: light
+          ? const Color(0xFFE4E7EC)
+          : const Color(0xFF2C313A),
+      outline: light ? const Color(0xFF9AA2B1) : const Color(0xFF5C6473),
+      outlineVariant: light ? const Color(0xFFE2E5EB) : const Color(0xFF2B303A),
+    );
   }
 
   /// Adjusts certain colors in the [ColorScheme].
@@ -65,12 +134,11 @@ abstract class SaberTheme {
     ColorScheme colorScheme,
     TargetPlatform platform,
   ) {
+    if (!platform.isCupertino) return colorScheme;
     return colorScheme.copyWith(
-      surface: platform.isCupertino
-          ? (colorScheme.brightness == .light
-                ? CupertinoColors.white
-                : CupertinoColors.darkBackgroundGray)
-          : null,
+      surface: colorScheme.brightness == .light
+          ? CupertinoColors.white
+          : CupertinoColors.darkBackgroundGray,
       // Hack: Mimic Material 3 Expressive color schemes by making
       // surfaceContainer much closer to surface.
       // Remove this when Flutter supports M3E natively.
@@ -189,7 +257,7 @@ abstract class _Components {
       shape: RoundedRectangleBorder(
         borderRadius: const .all(.circular(kSaberCardRadius)),
         side: BorderSide(
-          color: colorScheme.onSurface.withValues(alpha: 0.12),
+          color: colorScheme.outlineVariant,
           width: colorScheme.isHighContrast
               ? kSaberBorderWidthAccessible
               : kSaberBorderWidthInaccessible,
@@ -203,6 +271,14 @@ abstract class _Components {
   );
 
   static const appBarTheme = AppBarTheme(centerTitle: false);
+
+  static AppBarTheme paperAppBarTheme(ColorScheme colorScheme) => AppBarTheme(
+    centerTitle: false,
+    backgroundColor: colorScheme.surfaceContainer,
+    surfaceTintColor: Colors.transparent,
+    elevation: 0,
+    scrolledUnderElevation: 0,
+  );
 }
 
 extension SaberThemePlatform on TargetPlatform {

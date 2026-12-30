@@ -1,105 +1,91 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/files/file_tree.dart';
-import 'package:saber/components/theming/adaptive_icon.dart';
 import 'package:saber/data/routes.dart';
 
+/// The sidebar of tablets and computers. Wide screens get the name of each
+/// place next to its icon, and the tree of folders underneath.
 class const LeftNavbar({
   super.key,
   final int selectedIndex = 0,
   final ValueChanged<int>? onDestinationSelected,
-}) extends HookWidget {
+}) extends StatelessWidget {
+  /// From this width the sidebar shows names and folders.
+  static const extendedFrom = 900.0;
+
   @override
   Widget build(BuildContext context) {
-    final expandAnimationController = useAnimationController(
-      duration: const Duration(milliseconds: 200),
-    );
-    final expandAnimation = expandAnimationController.drive(
-      CurveTween(curve: Curves.easeInOut),
-    );
-
-    final isFullyCollapsed = useListenableSelector(
-      expandAnimation,
-      () => expandAnimation.value <= 0,
-    );
-    final hasBeenExpanded = useRef(false);
-    hasBeenExpanded.value |= !isFullyCollapsed;
-
     final theme = Theme.of(context);
-    final backgroundColor = switch (theme.platform) {
-      .linux => Colors.transparent,
-      _ => theme.colorScheme.surfaceContainer,
-    };
-
-    /// May be wider depending on the destination labels
-    const minExpandedWidth = 300.0;
-
+    final colors = theme.colorScheme;
+    final extended = MediaQuery.sizeOf(context).width >= extendedFrom;
     final routes = HomeRoutes.routes;
 
     return Semantics(
       container: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: backgroundColor,
-          border: theme.platform == .linux
-              ? BoxBorder.fromSTEB(end: BorderSide(color: theme.dividerColor))
-              : null,
-        ),
-        child: Padding(
-          padding: const .symmetric(horizontal: 12),
-          child: Column(
-            crossAxisAlignment: .start,
-            spacing: 12,
-            children: [
-              const SizedBox(height: kToolbarHeight - 2),
-              TextButton(
-                onPressed: () {
-                  if (expandAnimationController.isForwardOrCompleted) {
-                    expandAnimationController.reverse();
-                  } else {
-                    expandAnimationController.forward();
-                  }
-                },
-                child: RotationTransition(
-                  turns: expandAnimation.drive(Tween(begin: 0, end: 0.5)),
-                  child: const AdaptiveIcon(
-                    icon: Icons.chevron_right,
-                    cupertinoIcon: CupertinoIcons.chevron_right,
-                  ),
-                ),
+      child: Material(
+        // Yaru draws its own window behind the sidebar
+        color: theme.platform == .linux ? Colors.transparent : colors.surface,
+        shape: BorderDirectional(end: BorderSide(color: colors.outlineVariant)),
+        child: SafeArea(
+          right: false,
+          child: SizedBox(
+            width: extended ? 240 : 100,
+            child: Padding(
+              padding: const .symmetric(horizontal: 10, vertical: 14),
+              child: Column(
+                crossAxisAlignment: .stretch,
+                spacing: 4,
+                children: [
+                  _Brand(extended: extended),
+                  const SizedBox(height: 10),
+                  for (int i = 0; i < routes.length; ++i)
+                    _RouteTile(
+                      route: routes[i],
+                      selected: i == selectedIndex,
+                      extended: extended,
+                      onTap: () => onDestinationSelected?.call(i),
+                    ),
+                  if (extended) ...[
+                    const Divider(height: 17),
+                    const Expanded(child: FileTree()),
+                  ],
+                ],
               ),
-              const SizedBox(),
-              for (int i = 0; i < routes.length; ++i)
-                _RouteTile(
-                  route: routes[i],
-                  selected: i == selectedIndex,
-                  onTap: () => onDestinationSelected?.call(i),
-                  expandAnimation: expandAnimation,
-                ),
-
-              Expanded(
-                child: SizeTransition(
-                  sizeFactor: expandAnimation.drive(
-                    // Extra easing to hide FileTree loading
-                    CurveTween(curve: Curves.easeIn),
-                  ),
-                  axis: .horizontal,
-                  alignment: .topStart,
-                  child: SizedBox(
-                    width: minExpandedWidth,
-                    child: hasBeenExpanded.value
-                        ? Offstage(
-                            offstage: isFullyCollapsed,
-                            child: const FileTree(),
-                          )
-                        : null,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class const _Brand({required final bool extended}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final logo = SvgPicture.asset(
+      'assets/icon/icon.svg',
+      width: 32,
+      height: 32,
+      excludeFromSemantics: true,
+    );
+    if (!extended) return Center(child: logo);
+
+    return Padding(
+      padding: const .symmetric(horizontal: 8),
+      child: Row(
+        spacing: 10,
+        children: [
+          logo,
+          Expanded(
+            child: Text(
+              'Mis apuntes',
+              maxLines: 1,
+              overflow: .ellipsis,
+              style: TextTheme.of(context).titleMedium
+                  ?.copyWith(fontWeight: .w700),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -108,51 +94,55 @@ class const LeftNavbar({
 class const _RouteTile({
   required final HomeRoute route,
   required final bool selected,
+  required final bool extended,
   required final VoidCallback onTap,
-  required final Animation<double> expandAnimation,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: selected
-                ? theme.navigationRailTheme.indicatorColor ??
-                      theme.colorScheme.secondaryContainer
-                : null,
-            borderRadius: const .all(.circular(32)),
-          ),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: const .all(.circular(32)),
-            child: Padding(
-              padding: const .symmetric(vertical: 6, horizontal: 18),
-              child: Semantics(
-                label: route.destination.label,
-                selected: selected,
-                child: route.destination.icon,
-              ),
-            ),
-          ),
+    final colors = ColorScheme.of(context);
+    final color = selected ? colors.primary : colors.onSurface;
+    const radius = BorderRadius.all(.circular(10));
+
+    final icon = IconTheme.merge(
+      data: IconThemeData(color: color, size: 24, fill: selected ? 1 : 0),
+      child: route.destination.icon,
+    );
+    final label = Text(
+      route.destination.label,
+      maxLines: 1,
+      overflow: .ellipsis,
+      style: TextStyle(
+        color: color,
+        fontSize: extended ? 14 : 11,
+        fontWeight: selected ? .w600 : .w500,
+      ),
+    );
+
+    return Semantics(
+      selected: selected,
+      child: Material(
+        color: selected ? colors.primaryContainer : Colors.transparent,
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: extended
+              ? Padding(
+                  padding: const .symmetric(horizontal: 12, vertical: 11),
+                  child: Row(
+                    spacing: 12,
+                    children: [
+                      icon,
+                      Expanded(child: label),
+                    ],
+                  ),
+                )
+              : Padding(
+                  padding: const .symmetric(vertical: 8),
+                  child: Column(spacing: 4, children: [icon, label]),
+                ),
         ),
-        ExcludeSemantics(
-          // semantics redundant with icon label above
-          child: SizeTransition(
-            sizeFactor: expandAnimation,
-            axis: .horizontal,
-            alignment: .centerStart,
-            child: GestureDetector(
-              onTap: onTap,
-              child: Padding(
-                padding: const .directional(start: 8),
-                child: Text(route.destination.label),
-              ),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

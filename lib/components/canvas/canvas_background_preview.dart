@@ -62,9 +62,7 @@ class CanvasBackgroundPreview extends StatelessWidget {
       height: previewSize.height,
       decoration: BoxDecoration(
         border: Border.all(
-          color: colorScheme.primary
-              .withSaturation(selected ? 1 : 0)
-              .withValues(alpha: selected ? 1 : 0.1),
+          color: selected ? colorScheme.primary : colorScheme.outlineVariant,
           width: 2,
         ),
         borderRadius: const .all(.circular(8)),

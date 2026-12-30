@@ -1,7 +1,8 @@
 Novedades de esta versión:
 
-- Carpetas de colores, como en GoodNotes: con icono, estrella, nombre y fecha.
-- En la flechita de cada carpeta: cambiar color, poner un icono, cambiar el nombre, moverla o eliminarla.
-- Las carpetas con estrella salen primero.
-- Carpeta nueva desde el botón + y flecha para volver atrás arriba.
-- En Ajustes, «Buscar actualizaciones» busca las de Mis apuntes (se ha quitado la opción de Saber).
+- Icono nuevo: una «m» escrita a mano y subrayada sobre azul.
+- Aspecto más limpio, en blanco y azul, con modo claro y modo oscuro.
+- En el editor las herramientas y sus opciones van fijas arriba: ya no flotan sobre la página. Deshacer y rehacer están en la misma barra.
+- El botón del boli enseña el color con el que vas a escribir.
+- En el inicio: barra lateral con nombres y tus carpetas, portadas con título y fecha, y botón «Nueva».
+- Las carpetas de colores siguen igual.

@@ -1,24 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Colors and small widgets of the Goodnotes-like editor layout.
+/// Colors and small widgets shared by the editor. Everything else comes from
+/// the app's [ColorScheme], so the editor is light or dark like the rest.
 abstract class GnColors {
-  static const tabRow = Color(0xFF1F3561);
-  static const toolRow = Color(0xFF2A4D80);
-  static const surround = Color(0xFF1E1E1E);
-  static const panel = Color(0xFF262626);
-  static const accent = Color(0xFF0A84FF);
-  static const selected = Color(0xFFD6DEEB);
+  /// The desk the pages lie on.
+  static Color desk(ColorScheme colors) => colors.brightness == .light
+      ? const Color(0xFFE9EBEF)
+      : const Color(0xFF0F1115);
 }
 
-/// The dark theme used by floating panels and dialogs of the editor.
-ThemeData gnPanelTheme() => ThemeData(
-  colorScheme: ColorScheme.fromSeed(
-    seedColor: GnColors.accent,
-    brightness: .dark,
-  ),
-);
-
-/// A toolbar button: white on the blue bar, highlighted when [selected].
+/// A toolbar button: tinted and with its icon filled in when [selected].
 class GnButton extends StatelessWidget {
   const new({
     super.key,
@@ -26,6 +17,7 @@ class GnButton extends StatelessWidget {
     required this.tooltip,
     required this.onPressed,
     this.selected = false,
+    this.mark,
   });
 
   final Widget icon;
@@ -33,26 +25,77 @@ class GnButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool selected;
 
+  /// The ink this button writes with, shown as a small stroke under the icon.
+  final Color? mark;
+
   @override
   Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context);
+    Widget child = IconTheme.merge(
+      data: IconThemeData(fill: selected ? 1 : 0),
+      child: icon,
+    );
+    if (mark case final mark?) {
+      child = Column(
+        mainAxisSize: .min,
+        children: [
+          child,
+          Container(
+            key: const Key('gn-ink-mark'),
+            width: 18,
+            height: 4,
+            decoration: BoxDecoration(
+              color: mark.withValues(alpha: 1),
+              borderRadius: const .all(.circular(2)),
+              // black ink still shows on a dark bar, and white on a light one
+              border: Border.all(color: colors.outline, width: 0.5),
+            ),
+          ),
+        ],
+      );
+    }
+
     return IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
       isSelected: selected,
-      icon: icon,
+      icon: child,
       style: IconButton.styleFrom(
-        foregroundColor: selected ? GnColors.tabRow : Colors.white,
-        disabledForegroundColor: Colors.white38,
-        backgroundColor: selected ? GnColors.selected : Colors.transparent,
+        foregroundColor: selected ? colors.primary : colors.onSurface,
+        disabledForegroundColor: colors.onSurface.withValues(alpha: 0.3),
+        backgroundColor: selected
+            ? colors.primaryContainer
+            : Colors.transparent,
         shape: const RoundedRectangleBorder(borderRadius: .all(.circular(10))),
-        iconSize: 22,
-        visualDensity: VisualDensity.compact,
+        padding: .zero,
+        fixedSize: const Size.square(40),
+        // the Linux theme caps icon buttons below this
+        maximumSize: const Size.square(40),
+        iconSize: 24,
+        tapTargetSize: .shrinkWrap,
+        // desktops default to a denser layout, which fights the fixed size
+        visualDensity: VisualDensity.standard,
       ),
     );
   }
 }
 
-/// A rounded dark box floating over the page.
+/// A short vertical line between groups of buttons.
+class GnDivider extends StatelessWidget {
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 24,
+    child: VerticalDivider(
+      width: 17,
+      thickness: 1,
+      color: ColorScheme.of(context).outlineVariant,
+    ),
+  );
+}
+
+/// A rounded box floating over the page.
 class GnPill extends StatelessWidget {
   const new({super.key, required this.child});
 
@@ -60,19 +103,18 @@ class GnPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: gnPanelTheme(),
-      child: Material(
-        color: GnColors.panel,
-        elevation: 4,
-        shape: const RoundedRectangleBorder(
-          side: BorderSide(color: Colors.white12),
-          borderRadius: .all(.circular(16)),
-        ),
-        child: Padding(
-          padding: const .symmetric(horizontal: 8, vertical: 4),
-          child: child,
-        ),
+    final colors = ColorScheme.of(context);
+    return Material(
+      color: colors.surface,
+      elevation: 3,
+      shadowColor: Colors.black38,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: colors.outlineVariant),
+        borderRadius: const .all(.circular(14)),
+      ),
+      child: Padding(
+        padding: const .symmetric(horizontal: 8, vertical: 4),
+        child: child,
       ),
     );
   }
