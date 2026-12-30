@@ -6,6 +6,14 @@ import 'package:saber/data/editor/page.dart';
 
 enum GnPagesTab { pages, outline, bookmarks }
 
+/// For the buttons that sit on the thumbnails: no key, so that the pages are
+/// what is seen.
+const _quiet = ButtonStyle(
+  backgroundColor: WidgetStatePropertyAll(Colors.transparent),
+  shape: WidgetStatePropertyAll(CircleBorder()),
+  padding: WidgetStatePropertyAll(EdgeInsets.zero),
+);
+
 /// What the panel of pages asks the editor to do.
 abstract class GnPagesActions {
   EditorCoreInfo get coreInfo;
@@ -253,6 +261,7 @@ class _GnPagesPanelState extends State<GnPagesPanel> {
                   right: 0,
                   child: IconButton(
                     key: Key('gn-thumb-bookmark-$index'),
+                    style: _quiet,
                     tooltip: page.bookmarked
                         ? 'Quitar de marcadores'
                         : 'Añadir a marcadores',
@@ -278,6 +287,7 @@ class _GnPagesPanelState extends State<GnPagesPanel> {
             Builder(
               builder: (context) => IconButton(
                 key: Key('gn-thumb-menu-$index'),
+                style: _quiet,
                 tooltip: 'Opciones de la página ${index + 1}',
                 visualDensity: VisualDensity.compact,
                 onPressed: () => actions.showPageMenu(context, page),

@@ -86,7 +86,7 @@ class _GnToolStripState extends State<GnToolStrip> {
   ButtonStyle _style(
     bool selected, {
     GnInk ink = GnInk.blue,
-    Size size = const Size(38, 46),
+    Size size = const Size(42, 48),
   }) => gnKeyStyle(_colors, ink.of(_colors), solid: selected, radius: 10)
       .copyWith(
         padding: const WidgetStatePropertyAll(.only(bottom: 3)),
@@ -114,7 +114,7 @@ class _GnToolStripState extends State<GnToolStrip> {
       Icon(icon, size: 20, fill: 1),
       selected ? gnOnInk(_ink(name).of(_colors)) : _colors.onSurface,
     ),
-    style: _style(selected, ink: _ink(name), size: const Size(46, 48)),
+    style: _style(selected, ink: _ink(name), size: const Size(48, 48)),
   );
 
   static GnInk _ink(String pen) =>
@@ -125,19 +125,7 @@ class _GnToolStripState extends State<GnToolStrip> {
     mainAxisSize: .min,
     children: [
       icon,
-      Text(
-        label,
-        maxLines: 1,
-        softWrap: false,
-        textScaler: TextScaler.noScaling,
-        style: TextStyle(
-          color: color,
-          fontSize: 9.5,
-          height: 1.25,
-          fontWeight: .w700,
-          letterSpacing: -0.1,
-        ),
-      ),
+      GnKeyName(label, color: color),
     ],
   );
 
@@ -350,7 +338,7 @@ class _GnToolStripState extends State<GnToolStrip> {
       isSelected: selected,
       onPressed: () => _changed(() => actions.setTool(tool())),
       icon: icon,
-      style: _style(selected, ink: .orange, size: const Size(36, 46)),
+      style: _style(selected, ink: .orange, size: const Size(40, 48)),
     );
 
     return [
