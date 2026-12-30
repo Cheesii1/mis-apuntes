@@ -8,10 +8,18 @@ import 'package:saber/data/routes.dart';
 /// [AppBar.leading] widget in the [AppBar]
 /// to indicate the state of saving in the editor.
 class SaveIndicator extends StatelessWidget {
-  const new({super.key, required this.savingState, required this.triggerSave});
+  const new({
+    super.key,
+    required this.savingState,
+    required this.triggerSave,
+    this.showBack = true,
+  });
 
   final ValueNotifier<SavingState> savingState;
   final VoidCallback triggerSave;
+
+  /// Whether to show a back button once saved, or nothing.
+  final bool showBack;
 
   @override
   Widget build(BuildContext context) {
@@ -22,15 +30,17 @@ class SaveIndicator extends StatelessWidget {
           duration: isThisATest
               ? Duration.zero
               : const Duration(milliseconds: 300),
-          child: IconButton(
-            key: ValueKey(savingState.value),
-            onPressed: () => _onPressed(context),
-            icon: switch (savingState.value) {
-              .waitingToSave => const Icon(Icons.save),
-              .saving => const AdaptiveCircularProgressIndicator(),
-              .saved => const Icon(Icons.arrow_back),
-            },
-          ),
+          child: !showBack && savingState.value == .saved
+              ? const SizedBox(key: ValueKey(SavingState.saved), width: 12)
+              : IconButton(
+                  key: ValueKey(savingState.value),
+                  onPressed: () => _onPressed(context),
+                  icon: switch (savingState.value) {
+                    .waitingToSave => const Icon(Icons.save),
+                    .saving => const AdaptiveCircularProgressIndicator(),
+                    .saved => const Icon(Icons.arrow_back),
+                  },
+                ),
         );
       },
     );

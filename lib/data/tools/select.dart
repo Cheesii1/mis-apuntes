@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
+import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/_tool.dart';
 import 'package:sbn/tool_id.dart';
 
@@ -50,7 +51,10 @@ class Select extends Tool {
     }).key;
   }
 
+  Offset _start = .zero;
+
   void onDragStart(Offset position, int pageIndex) {
+    _start = position;
     doneSelecting = false;
     selectResult = SelectResult(
       pageIndex: pageIndex,
@@ -64,7 +68,11 @@ class Select extends Tool {
   }
 
   void onDragUpdate(Offset position) {
-    selectResult.path.lineTo(position.dx, position.dy);
+    if (stows.gnLassoRect.value) {
+      selectResult.path = Path()..addRect(Rect.fromPoints(_start, position));
+    } else {
+      selectResult.path.lineTo(position.dx, position.dy);
+    }
   }
 
   /// Adds the indices of any [strokes] that are inside the selection area
@@ -75,6 +83,10 @@ class Select extends Tool {
 
     for (int i = 0; i < strokes.length; i++) {
       final stroke = strokes[i];
+      final wanted = stroke.toolId == .shapePen
+          ? stows.gnLassoShapes.value
+          : stows.gnLassoInk.value;
+      if (!wanted) continue;
       final percentInside = polygonPercentInside(
         selectResult.path,
         stroke.lowQualityPolygon,
@@ -84,7 +96,7 @@ class Select extends Tool {
       }
     }
 
-    for (int i = 0; i < images.length; i++) {
+    for (int i = 0; stows.gnLassoImages.value && i < images.length; i++) {
       final image = images[i];
       final percentInside = rectPercentInside(selectResult.path, image.dstRect);
       if (percentInside >= minPercentInside) {

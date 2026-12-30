@@ -85,6 +85,20 @@ class RectangleStroke extends Stroke {
   }
 
   @override
+  RectangleStroke scaled(Offset origin, double factor) => RectangleStroke(
+    color: color,
+    pressureEnabled: pressureEnabled,
+    options: options.copyWith(size: options.size * factor),
+    pageIndex: pageIndex,
+    page: page,
+    toolId: toolId,
+    rect: Rect.fromPoints(
+      origin + (rect.topLeft - origin) * factor,
+      origin + (rect.bottomRight - origin) * factor,
+    ),
+  );
+
+  @override
   bool get isEmpty => rect.isEmpty;
   @override
   int get length => 64;

@@ -2,9 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 /// Paper sizes, in Saber's page units (an A4 page is 1000 wide).
 enum PaperSize {
+  a3('A3', Size(1414, 1980)),
   a4('A4', Size(1000, 1400)),
   a5('A5', Size(707, 990)),
-  letter('Carta', Size(1028, 1330));
+  a6('A6', Size(500, 700)),
+  a7('A7', Size(354, 495)),
+  letter('Carta', Size(1028, 1330)),
+  tabloid('Tabloide', Size(1330, 2056));
 
   const PaperSize(this.label, this.portrait);
 
@@ -15,7 +19,8 @@ enum PaperSize {
 enum PaperColor {
   white('Blanco', Color(0xFFFCFCFC)),
   yellow('Amarillo', Color(0xFFFFF5CC)),
-  black('Negro', Color(0xFF202020));
+  blue('Azul', Color(0xFFDCEBFA)),
+  black('Oscuro', Color(0xFF202020));
 
   const PaperColor(this.label, this.color);
 

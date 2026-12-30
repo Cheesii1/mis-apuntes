@@ -183,6 +183,34 @@ class Stroke {
     }
   }
 
+  /// Replaces every point, keeping this same object: the canvas holds on to
+  /// it while the stroke is being drawn, to show it.
+  void setPoints(List<Offset> newPoints) {
+    points.clear();
+    addPoints(newPoints);
+    markPolygonNeedsUpdating();
+  }
+
+  /// A copy made [factor] times bigger, thickness included,
+  /// keeping [origin] where it is.
+  Stroke scaled(Offset origin, double factor) =>
+      Stroke(
+          color: color,
+          pressureEnabled: pressureEnabled,
+          options: options.copyWith(size: options.size * factor),
+          pageIndex: pageIndex,
+          page: page,
+          toolId: toolId,
+        )
+        ..points.addAll([
+          for (final point in points)
+            PointVector(
+              origin.dx + (point.dx - origin.dx) * factor,
+              origin.dy + (point.dy - origin.dy) * factor,
+              point.pressure,
+            ),
+        ]);
+
   void popFirstPoint() {
     points.removeAt(0);
     markPolygonNeedsUpdating();
@@ -400,6 +428,9 @@ class Stroke {
       return (firstPoint, lastPoint);
     }
   }
+
+  /// The points the pen went through.
+  List<Offset> get centerLine => outline;
 
   /// The centre line of the ink, as used by the standard eraser.
   @protected

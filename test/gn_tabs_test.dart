@@ -99,4 +99,74 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 10));
   });
+
+  testGoldens('the home button leaves, and another document adds a tab', (
+    tester,
+  ) async {
+    setupMockPathProvider();
+    setupMockPrinting();
+    FlavorConfig.setup();
+    await tester.runAsync(() async {
+      await FileManager.init();
+      final note = File('test/sbn_examples/v19_pens.sbn2');
+      final bytes = await note.readAsBytes();
+      for (final path in ['/home-a.sbn2', '/home-b.sbn2']) {
+        await FileManager.writeFile(path, bytes, awaitWrite: true);
+      }
+    });
+    stows.gnOpenTabs.value = [];
+
+    Future<void> settle() async {
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+    }
+
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      TranslationProvider(
+        child: ScreenshotApp(
+          device: GoldenScreenshotDevices.androidTablet.device,
+          home: Navigator(
+            key: navigator,
+            onGenerateRoute: (_) => MaterialPageRoute(
+              builder: (_) => const Scaffold(body: Text('inicio')),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    Future<void> open(String path) async {
+      navigator.currentState!.push(
+        MaterialPageRoute(builder: (_) => Editor(path: path)),
+      );
+      await settle();
+    }
+
+    Future<void> goHome() async {
+      tester
+          .state<EditorState>(find.byType(Editor))
+          .cancelAutosaveAndMarkSaved();
+      await tester.tap(find.byKey(const Key('gn-home')));
+      await settle();
+    }
+
+    await open('/home-a');
+    await goHome();
+    expect(find.byType(Editor), findsNothing);
+    expect(find.text('inicio'), findsOneWidget);
+
+    await open('/home-b');
+    expect(GnOpenTabs.paths, ['/home-a', '/home-b']);
+    expect(find.byKey(const Key('gn-tab-/home-a')), findsOneWidget);
+
+    await goHome();
+    expect(find.text('inicio'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+  });
 }

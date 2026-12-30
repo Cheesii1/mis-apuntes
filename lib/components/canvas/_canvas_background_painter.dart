@@ -85,6 +85,29 @@ class CanvasBackgroundPainter extends CustomPainter {
     switch (pattern) {
       case .none:
         return;
+      case .legal:
+      case .twoColumns:
+      case .threeColumns:
+        for (double y = lineHeight * 2; y < size.height; y += lineHeight) {
+          yield PatternElement(
+            Offset(0, y),
+            Offset(size.width, y),
+            isLine: true,
+          );
+        }
+        final verticals = switch (pattern) {
+          .legal => [lineHeight * 2.0, lineHeight * 2.0 + 8],
+          .twoColumns => [size.width / 2],
+          _ => [size.width / 3, size.width * 2 / 3],
+        };
+        for (final x in verticals) {
+          yield PatternElement(
+            Offset(x, 0),
+            Offset(x, size.height),
+            isLine: true,
+            secondaryColor: true,
+          );
+        }
       case .collegeLtr:
       case .collegeRtl:
       case .lined:

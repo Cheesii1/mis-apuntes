@@ -62,16 +62,10 @@ class GnShapeTool extends Pen {
     final stroke = Pen.currentStroke, start = _start;
     if (stroke == null || start == null) return;
     _end = position;
-    Pen.currentStroke = Stroke(
-      color: color,
-      pressureEnabled: false,
-      options: stroke.options
-        ..smoothing = 0
-        ..streamline = 0,
-      pageIndex: stroke.pageIndex,
-      page: stroke.page,
-      toolId: toolId,
-    )..addPoints(shapeOutline(shape, start, position));
+    stroke.options
+      ..smoothing = 0
+      ..streamline = 0;
+    stroke.setPoints(shapeOutline(shape, start, position));
   }
 
   @override

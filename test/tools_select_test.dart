@@ -5,11 +5,15 @@ import 'package:perfect_freehand/perfect_freehand.dart';
 import 'package:saber/components/canvas/_asset_cache.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
+import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/tools/select.dart';
 import 'package:sbn/has_size.dart';
 
 void main() {
   group('Select tool', () {
+    // the lasso reads which kinds of content it should pick from the settings
+    setUpAll(FlavorConfig.setup);
+
     test('selects the right strokes', () async {
       final select = Select.currentSelect;
       final options = StrokeOptions(size: 9);

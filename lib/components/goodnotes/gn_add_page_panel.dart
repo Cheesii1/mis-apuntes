@@ -173,7 +173,8 @@ class _GnPaperPanelState extends State<GnPaperPanel> {
             ),
           ),
           heading('Color del papel'),
-          Row(
+          Wrap(
+            runSpacing: 8,
             children: [
               for (final option in PaperColor.values)
                 Padding(
@@ -207,22 +208,20 @@ class _GnPaperPanelState extends State<GnPaperPanel> {
           ),
           if (widget.canResize) ...[
             heading('Tamaño'),
-            SegmentedButton<PaperSize>(
-              showSelectedIcon: false,
-              emptySelectionAllowed: true,
-              segments: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
                 for (final option in PaperSize.values)
-                  ButtonSegment(
-                    value: option,
+                  ChoiceChip(
                     label: Text(
                       option.label,
                       key: Key('gn-paper-size-${option.name}'),
                     ),
+                    selected: size == option,
+                    onSelected: (_) => setState(() => size = option),
                   ),
               ],
-              selected: {?size},
-              onSelectionChanged: (value) =>
-                  setState(() => size = value.firstOrNull ?? size),
             ),
             heading('Orientación'),
             SegmentedButton<bool>(

@@ -81,6 +81,18 @@ class CircleStroke extends Stroke {
   }
 
   @override
+  CircleStroke scaled(Offset origin, double factor) => CircleStroke(
+    color: color,
+    pressureEnabled: pressureEnabled,
+    options: options.copyWith(size: options.size * factor),
+    pageIndex: pageIndex,
+    page: page,
+    toolId: toolId,
+    center: origin + (center - origin) * factor,
+    radius: radius * factor,
+  );
+
+  @override
   bool get isEmpty => radius <= 0;
   @override
   int get length => 24;

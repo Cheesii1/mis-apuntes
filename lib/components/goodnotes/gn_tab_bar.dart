@@ -3,7 +3,8 @@ import 'package:path/path.dart' as p;
 import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/data/prefs.dart';
 
-/// One tab per open document. The one of [currentPath] shows [currentTab].
+/// The home button and one tab per open document. The one of [currentPath]
+/// shows [currentTab].
 class GnTabBar extends StatelessWidget {
   const new({
     super.key,
@@ -11,6 +12,7 @@ class GnTabBar extends StatelessWidget {
     required this.currentTab,
     required this.onOpen,
     required this.onClose,
+    required this.onHome,
   });
 
   /// Empty for documents that don't get a tab of their own (not loaded yet).
@@ -20,6 +22,9 @@ class GnTabBar extends StatelessWidget {
   final Widget currentTab;
 
   final ValueChanged<String> onOpen, onClose;
+
+  /// Goes back to the home screen; the tabs stay open.
+  final VoidCallback onHome;
 
   static const _shape = BorderRadius.vertical(top: .circular(10));
 
@@ -86,6 +91,12 @@ class GnTabBar extends StatelessWidget {
           crossAxisAlignment: .end,
           spacing: 4,
           children: [
+            IconButton(
+              key: const Key('gn-home'),
+              tooltip: 'Pantalla de inicio',
+              onPressed: onHome,
+              icon: const Icon(Icons.home_outlined, color: Colors.white),
+            ),
             if (!current) Flexible(flex: 2, child: _current(false)),
             for (final path in paths)
               if (path == currentPath)

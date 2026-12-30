@@ -75,12 +75,42 @@ class Pen extends Tool {
     _currentPen = currentPen;
   }
 
+  /// Keeps the color and thickness for the next time the app is opened.
+  void saveSettings() {
+    final argb = color.toARGB32();
+    final (colorStow, optionsStow) = switch (toolId) {
+      .fountainPen => (
+        stows.lastFountainPenColor,
+        stows.lastFountainPenOptions,
+      ),
+      .ballpointPen => (
+        stows.lastBallpointPenColor,
+        stows.lastBallpointPenOptions,
+      ),
+      .highlighter => (
+        stows.lastHighlighterColor,
+        stows.lastHighlighterOptions,
+      ),
+      .pencil => (stows.lastPencilColor, stows.lastPencilOptions),
+      .shapePen => (stows.lastShapePenColor, stows.lastShapePenOptions),
+      _ => throw StateError('$toolId is not a pen'),
+    };
+    colorStow.value = argb;
+    // the options are changed in place, so the stow has to be told
+    optionsStow.notifyListeners();
+  }
+
+  /// Where the stabilized line is, and where the pen really is.
+  Offset? _smoothed, _raw;
+  double? _rawPressure;
+
   void onDragStart(
     Offset position,
     EditorPage page,
     int pageIndex,
     double? pressure,
   ) {
+    _smoothed = _raw = null;
     currentStroke = Stroke(
       color: color,
       pressureEnabled: pressureEnabled,
@@ -93,10 +123,23 @@ class Pen extends Tool {
   }
 
   void onDragUpdate(Offset position, double? pressure) {
-    currentStroke?.addPoint(position, pressure);
+    _raw = position;
+    _rawPressure = pressure;
+    final amount = stows.gnStabilization.value / 100;
+    final previous = _smoothed;
+    final point = previous == null || amount <= 0
+        ? position
+        : Offset.lerp(previous, position, 1 - 0.9 * amount)!;
+    _smoothed = point;
+    currentStroke?.addPoint(point, pressure);
   }
 
   Stroke? onDragEnd() {
+    // the stabilized line trails behind: finish where the pen was lifted
+    if (_raw case final raw? when raw != _smoothed) {
+      currentStroke?.addPoint(raw, _rawPressure);
+    }
+    _smoothed = _raw = null;
     final stroke = currentStroke;
     currentStroke = null;
     if (stroke == null) return null;

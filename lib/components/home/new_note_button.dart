@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/goodnotes/gn_new_note_dialog.dart';
 import 'package:saber/components/navbar/bottom_navbar.dart';
 import 'package:saber/components/theming/saber_theme.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
@@ -61,8 +62,19 @@ class _NewNoteButtonState extends State<NewNoteButton> {
       },
       children: [
         SpeedDialChild(
+          child: const Icon(Icons.menu_book_outlined),
+          label: 'Bloc de notas',
+          onTap: () async {
+            final note = await showGnNewNoteDialog(context);
+            if (note == null) return;
+            final path = await note.create(widget.path ?? '');
+            if (!context.mounted) return;
+            context.push(RoutePaths.editFilePath(path));
+          },
+        ),
+        SpeedDialChild(
           child: const Icon(Icons.create),
-          label: t.home.create.newNote,
+          label: 'Nota rápida',
           onTap: () async {
             if (widget.path == null) {
               context.push(RoutePaths.edit);

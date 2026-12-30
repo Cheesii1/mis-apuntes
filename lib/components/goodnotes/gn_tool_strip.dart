@@ -2,9 +2,11 @@ import 'dart:math';
 
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/goodnotes/gn_color_popup.dart';
+import 'package:saber/components/goodnotes/gn_pen_popup.dart';
 import 'package:saber/components/goodnotes/gn_style.dart';
-import 'package:saber/components/toolbar/selection_bar.dart';
 import 'package:saber/components/toolbar/toolbar.dart';
+import 'package:saber/data/goodnotes/selection_ops.dart';
 import 'package:saber/data/goodnotes/shape_tool.dart';
 import 'package:saber/data/goodnotes/shapes.dart';
 import 'package:saber/data/prefs.dart';
@@ -21,13 +23,13 @@ class GnToolStrip extends StatefulWidget {
   const new({
     super.key,
     required this.actions,
-    required this.onToggleColors,
     required this.onToggleSizeSlider,
     required this.onChanged,
+    required this.onPaste,
   });
 
   final Toolbar actions;
-  final VoidCallback onToggleColors, onToggleSizeSlider, onChanged;
+  final VoidCallback onToggleSizeSlider, onChanged, onPaste;
 
   static const _inkColors = [
     Colors.black,
@@ -74,22 +76,65 @@ class _GnToolStripState extends State<GnToolStrip> {
     key: Key('gn-pen-$name'),
     tooltip: tooltip,
     isSelected: selected,
-    onPressed: () => actions.setTool(pen()),
-    icon: FaIcon(icon! as FaIconData, size: 16),
+    onPressed: () => selected ? _openPenSettings() : actions.setTool(pen()),
+    icon: Row(
+      mainAxisSize: .min,
+      children: [
+        FaIcon(icon! as FaIconData, size: 16),
+        if (selected) const Icon(Icons.keyboard_arrow_down, size: 14),
+      ],
+    ),
     style: IconButton.styleFrom(
       backgroundColor: selected ? GnColors.accent.withValues(alpha: 0.5) : null,
       foregroundColor: Colors.white,
     ),
   );
 
+  Future<void> _openPenSettings() async {
+    final current = actions.currentTool;
+    if (current is! Pen) return;
+    final picked = await showGnPenPopup(context, pen: current);
+    if (!mounted) return;
+    if (picked != null) actions.setTool(picked);
+    _changed(() {});
+  }
+
+  /// The colors of the dots: the user's own once changed.
+  static List<Color> _slots(bool highlighter) {
+    final saved = highlighter
+        ? stows.gnHighlighterColors.value
+        : stows.gnInkColors.value;
+    final defaults = highlighter
+        ? GnToolStrip._highlighterColors
+        : GnToolStrip._inkColors;
+    if (saved.length != defaults.length) return defaults;
+    return [for (final argb in saved) Color(int.parse(argb))];
+  }
+
+  /// Opens the palette for the dot at [index] and keeps what is picked there.
+  Future<void> _customizeColor(Pen pen, int index) async {
+    final highlighter = pen is Highlighter;
+    final colors = _slots(highlighter);
+    final picked = await showGnColorPopup(
+      context,
+      title: highlighter ? 'Color del subrayador' : 'Color del bolígrafo',
+      current: colors[index],
+    );
+    if (picked == null || !mounted) return;
+    final stow = highlighter ? stows.gnHighlighterColors : stows.gnInkColors;
+    stow.value = [
+      for (final (i, color) in colors.indexed)
+        '${(i == index ? picked : color).toARGB32()}',
+    ];
+    _changed(() => actions.setColor(picked));
+  }
+
   List<Widget> _penOptions(Pen pen) {
     final highlighter = pen is Highlighter;
     final sizes = highlighter
         ? const [30.0, 50.0, 80.0]
         : const [2.0, 5.0, 10.0];
-    final colors = highlighter
-        ? GnToolStrip._highlighterColors
-        : GnToolStrip._inkColors;
+    final colors = _slots(highlighter);
     final argb = pen.color.withValues(alpha: 1).toARGB32();
 
     return [
@@ -134,7 +179,10 @@ class _GnToolStripState extends State<GnToolStrip> {
           // tapping the selected thickness again shows the slider
           onPressed: () => pen.options.size == size
               ? widget.onToggleSizeSlider()
-              : _changed(() => pen.options.size = size),
+              : _changed(() {
+                  pen.options.size = size;
+                  pen.saveSettings();
+                }),
           style: IconButton.styleFrom(
             backgroundColor: pen.options.size == size ? Colors.white12 : null,
           ),
@@ -152,15 +200,12 @@ class _GnToolStripState extends State<GnToolStrip> {
         _ColorDot(
           key: Key('gn-color-$index'),
           color: color,
-          selected: argb == color.toARGB32(),
-          onTap: () => actions.setColor(color),
+          // only one dot shows the arrow, even if two have the same color
+          selected: index == colors.indexWhere((c) => c.toARGB32() == argb),
+          onTap: () => argb == color.toARGB32()
+              ? _customizeColor(pen, index)
+              : actions.setColor(color),
         ),
-      IconButton(
-        key: const Key('gn-more-colors'),
-        tooltip: t.editor.toolbar.toggleColors,
-        onPressed: widget.onToggleColors,
-        icon: const Icon(Icons.expand_circle_down, color: Colors.white),
-      ),
     ];
   }
 
@@ -278,30 +323,68 @@ class _GnToolStripState extends State<GnToolStrip> {
     ];
   }
 
-  List<Widget> _selectOptions(Select select) {
-    if (!select.doneSelecting) {
-      return const [
-        Padding(
-          padding: .all(8),
-          child: Text(
-            'Rodea lo que quieras mover',
-            style: TextStyle(color: Colors.white),
-          ),
-        ),
-      ];
-    }
+  /// How the lasso selects, and what it catches. What can be done with
+  /// the selection is in the menu that appears next to it.
+  List<Widget> _selectOptions() {
+    final rect = stows.gnLassoRect.value;
+    Widget type({
+      required String name,
+      required String label,
+      required IconData icon,
+      required bool value,
+    }) => TextButton.icon(
+      key: Key('gn-lasso-$name'),
+      onPressed: () => _changed(() => stows.gnLassoRect.value = value),
+      icon: Icon(icon, size: 18),
+      label: Text(label),
+      style: TextButton.styleFrom(
+        foregroundColor: Colors.white,
+        backgroundColor: rect == value
+            ? GnColors.accent.withValues(alpha: 0.5)
+            : null,
+      ),
+    );
+    final included = {
+      'Escritura a mano': stows.gnLassoInk,
+      'Imágenes y pegatinas': stows.gnLassoImages,
+      'Formas': stows.gnLassoShapes,
+    };
+
     return [
-      SelectionBar(
-        duplicateSelection: actions.duplicateSelection,
-        deleteSelection: actions.deleteSelection,
+      type(
+        name: 'freehand',
+        label: 'Mano alzada',
+        icon: Icons.gesture,
+        value: false,
+      ),
+      type(
+        name: 'rect',
+        label: 'Rectangular',
+        icon: Icons.crop_square,
+        value: true,
       ),
       _divider,
-      for (final (index, color) in GnToolStrip._inkColors.indexed)
-        _ColorDot(
-          key: Key('gn-color-$index'),
-          color: color,
-          selected: false,
-          onTap: () => actions.setColor(color),
+      PopupMenuButton<String>(
+        key: const Key('gn-lasso-include'),
+        tooltip: 'Qué incluir en la selección',
+        icon: const Icon(Icons.filter_list, color: Colors.white),
+        onSelected: (name) =>
+            _changed(() => included[name]!.value = !included[name]!.value),
+        itemBuilder: (context) => [
+          for (final MapEntry(key: name, value: stow) in included.entries)
+            CheckedPopupMenuItem(
+              value: name,
+              checked: stow.value,
+              child: Text(name),
+            ),
+        ],
+      ),
+      if (!GnClipboard.isEmpty)
+        IconButton(
+          key: const Key('gn-lasso-paste'),
+          tooltip: 'Pegar',
+          onPressed: widget.onPaste,
+          icon: const Icon(Icons.content_paste, color: Colors.white),
         ),
     ];
   }
@@ -311,7 +394,7 @@ class _GnToolStripState extends State<GnToolStrip> {
     final children = switch (actions.currentTool) {
       final Pen pen => _penOptions(pen),
       Eraser() => _eraserOptions(),
-      final Select select => _selectOptions(select),
+      Select() => _selectOptions(),
       _ => const <Widget>[],
     };
     if (children.isEmpty) return const SizedBox.shrink();
@@ -343,17 +426,27 @@ class _ColorDot extends StatelessWidget {
       onTap: onTap,
       radius: 20,
       child: Container(
-        width: 24,
-        height: 24,
+        width: 26,
+        height: 26,
         margin: const .symmetric(horizontal: 4, vertical: 8),
         decoration: BoxDecoration(
           shape: .circle,
           color: color,
           border: Border.all(
             color: selected ? Colors.white : Colors.white24,
-            width: selected ? 3 : 1,
+            width: selected ? 2 : 1,
           ),
         ),
+        // the selected color can be changed: the arrow opens the palette
+        child: selected
+            ? Icon(
+                Icons.keyboard_arrow_down,
+                size: 18,
+                color: color.computeLuminance() > 0.5
+                    ? Colors.black
+                    : Colors.white,
+              )
+            : null,
       ),
     );
   }

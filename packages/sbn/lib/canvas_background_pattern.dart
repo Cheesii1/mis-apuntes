@@ -38,7 +38,14 @@ enum CanvasBackgroundPattern(
   tablature('tablature'),
 
   /// Cornell notes
-  cornell('cornell');
+  cornell('cornell'),
+
+  /// Lines with a double margin on the left
+  legal('gn-legal'),
+
+  /// Lines split in two or three columns
+  twoColumns('gn-columns-2'),
+  threeColumns('gn-columns-3');
 
   static CanvasBackgroundPattern fromName(String? name) {
     return values.firstWhere(

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:keybinder/keybinder.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/goodnotes/gn_selection_menu.dart';
 import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/components/goodnotes/gn_tool_strip.dart';
 import 'package:saber/components/theming/dynamic_material_app.dart';
@@ -37,12 +38,16 @@ class GnToolLayer extends StatefulWidget {
     required this.panels,
     required this.invert,
     required this.child,
+    required this.selection,
+    required this.pageMoved,
   });
 
   final Toolbar actions;
   final GnPanels panels;
   final bool invert;
   final Widget child;
+  final GnSelectionActions selection;
+  final Listenable pageMoved;
 
   @override
   State<GnToolLayer> createState() => _GnToolLayerState();
@@ -105,6 +110,13 @@ class _GnToolLayerState extends State<GnToolLayer> {
           return Stack(
             children: [
               Positioned.fill(child: widget.child),
+              if (tool is Select)
+                Positioned.fill(
+                  child: GnSelectionOverlay(
+                    actions: widget.selection,
+                    repaint: widget.pageMoved,
+                  ),
+                ),
               Positioned(
                 left: wide ? 56 : 8,
                 top: wide ? 8 : null,
@@ -150,9 +162,9 @@ class _GnToolLayerState extends State<GnToolLayer> {
     return [
       GnToolStrip(
         actions: actions,
-        onToggleColors: panels.toggleColors,
         onToggleSizeSlider: panels.toggleSizeSlider,
         onChanged: panels.changed,
+        onPaste: widget.selection.pasteSelection,
       ),
       if (panels.colors && tool is Pen)
         GnPill(

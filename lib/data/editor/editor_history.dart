@@ -232,9 +232,18 @@ class const HistoricMultiplePageDelete({
 class const HistoricReplace({
   required final List<Stroke> removed,
   required final List<Stroke> added,
+
+  /// Images resized along with the strokes.
+  final Map<EditorImage, Change<Rect>> imageRects = const {},
 }) extends Historic {
   @override
-  HistoricReplace reverse() => .new(removed: added, added: removed);
+  HistoricReplace reverse() => .new(
+    removed: added,
+    added: removed,
+    imageRects: imageRects.map(
+      (image, change) => MapEntry(image, change.reverse()),
+    ),
+  );
 }
 
 /// A change in the Quill text editor.

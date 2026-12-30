@@ -25,6 +25,8 @@ import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/save_indicator.dart';
 import 'package:saber/components/editor/read_only_banner.dart';
 import 'package:saber/components/goodnotes/gn_add_page_panel.dart';
+import 'package:saber/components/goodnotes/gn_color_popup.dart';
+import 'package:saber/components/goodnotes/gn_selection_menu.dart';
 import 'package:saber/components/goodnotes/gn_sticker_panel.dart';
 import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/components/goodnotes/gn_tab_bar.dart';
@@ -43,8 +45,11 @@ import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/extensions/change_notifier_extensions.dart';
 import 'package:saber/data/extensions/matrix4_extensions.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
+import 'package:saber/data/goodnotes/draw_and_hold.dart';
 import 'package:saber/data/goodnotes/open_tabs.dart';
+import 'package:saber/data/goodnotes/selection_ops.dart';
 import 'package:saber/data/goodnotes/shape_tool.dart';
+import 'package:saber/data/goodnotes/sticker_store.dart';
 import 'package:saber/data/nextcloud/saber_syncer.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/routes.dart';
@@ -105,7 +110,7 @@ class Editor extends StatefulWidget {
   State<Editor> createState() => EditorState();
 }
 
-class EditorState extends State<Editor> {
+class EditorState extends State<Editor> implements GnSelectionActions {
   final log = Logger('EditorState');
 
   late var coreInfo = EditorCoreInfo.placeholder;
@@ -172,6 +177,16 @@ class EditorState extends State<Editor> {
   /// Which floating panels of the editor are open.
   final gnPanels = GnPanels();
 
+  final _hold = GnDrawAndHold();
+
+  void _straightenHeldStroke() {
+    final stroke = Pen.currentStroke, index = dragPageIndex;
+    if (!mounted || stroke == null || index == null) return;
+    if (!_hold.snap(stroke)) return;
+    HapticFeedback.selectionClick();
+    coreInfo.pages[index].redrawStrokes();
+  }
+
   ValueNotifier<SavingState> savingState = ValueNotifier(SavingState.saved);
   Timer? _delayedSaveTimer;
   Timer? _watchServerTimer;
@@ -195,6 +210,8 @@ class EditorState extends State<Editor> {
   @override
   void initState() {
     DynamicMaterialApp.addFullscreenListener(_setState);
+    // the selection is shared: don't bring one along from another document
+    Select.currentSelect.unselect();
 
     _initAsync();
     _assignKeybindings();
@@ -503,6 +520,9 @@ class EditorState extends State<Editor> {
           createPage(stroke.pageIndex);
           coreInfo.pages[stroke.pageIndex].insertStroke(stroke);
         }
+        for (final entry in historic.imageRects.entries) {
+          entry.key.dstRect = entry.value.current;
+        }
         removeExcessPages();
         for (final page in coreInfo.pages) {
           page.redrawStrokes();
@@ -603,6 +623,13 @@ class EditorState extends State<Editor> {
         dragPageIndex!,
         currentPressure,
       );
+      if (stows.gnDrawAndHold.value &&
+          currentTool is! ShapePen &&
+          currentTool is! GnShapeTool) {
+        _hold.start(details.focalPoint, _straightenHeldStroke);
+      } else {
+        _hold.cancel();
+      }
     } else if (currentTool is Eraser && (currentTool as Eraser).partial) {
       (currentTool as Eraser).rubOut(position, position, page.strokes);
       page.redrawStrokes();
@@ -648,7 +675,12 @@ class EditorState extends State<Editor> {
     Offset offset = position - previousPosition;
 
     if (currentTool is Pen) {
-      (currentTool as Pen).onDragUpdate(position, currentPressure);
+      if (_hold.shape == null) {
+        (currentTool as Pen).onDragUpdate(position, currentPressure);
+        _hold.moved(details.focalPoint);
+      } else if (Pen.currentStroke case final stroke?) {
+        _hold.dragLineEnd(stroke, position);
+      }
       page.redrawStrokes();
     } else if (currentTool is Eraser && (currentTool as Eraser).partial) {
       (currentTool as Eraser).rubOut(previousPosition, position, page.strokes);
@@ -802,11 +834,15 @@ class EditorState extends State<Editor> {
     bool shouldSave = true;
     setState(() {
       if (currentTool is Pen) {
-        final newStroke = (currentTool as Pen).onDragEnd();
+        var newStroke = (currentTool as Pen).onDragEnd();
+        final held = _hold.shape;
+        _hold.cancel();
+        if (held != null) newStroke = held;
         if (newStroke == null) return;
         if (newStroke.isEmpty) return;
 
-        if (stows.autoStraightenLines.value &&
+        if (held == null &&
+            stows.autoStraightenLines.value &&
             currentTool is! ShapePen &&
             currentTool is! GnShapeTool &&
             newStroke.isStraightLine()) {
@@ -1616,6 +1652,9 @@ class EditorState extends State<Editor> {
             );
           } else if (currentTool is Pen) {
             (currentTool as Pen).color = color;
+          }
+          if (currentTool is Pen) {
+            (currentTool as Pen).saveSettings();
           } else if (currentTool is Select) {
             // Changes color of selected strokes
             final select = currentTool as Select;
@@ -1674,6 +1713,7 @@ class EditorState extends State<Editor> {
       exportAsPdf: exportAsPdf,
       exportAsPng: exportAsPng,
     );
+    _actions = actions;
 
     final brightness = Theme.brightnessOf(context);
     final body = Column(
@@ -1681,6 +1721,8 @@ class EditorState extends State<Editor> {
         Expanded(
           child: GnToolLayer(
             actions: actions,
+            selection: this,
+            pageMoved: _transformationController,
             panels: gnPanels,
             invert: stows.editorAutoInvert.value && brightness == .dark,
             child: SafeArea(top: false, child: canvas),
@@ -1756,10 +1798,15 @@ class EditorState extends State<Editor> {
           currentPath: _tabPath,
           onOpen: _openTab,
           onClose: _closeTab,
+          onHome: _goHome,
           currentTab: Row(
             children: [
-              // goes back once saved, saves before that
-              SaveIndicator(savingState: savingState, triggerSave: saveToFile),
+              // only shows up while there is something to save
+              SaveIndicator(
+                savingState: savingState,
+                triggerSave: saveToFile,
+                showBack: false,
+              ),
               Expanded(
                 child: widget.customTitle != null
                     ? Text(widget.customTitle!)
@@ -1808,7 +1855,19 @@ class EditorState extends State<Editor> {
     final next = GnOpenTabs.close(path);
     if (next != null) {
       _replaceWith(next);
-    } else if (Navigator.of(context).canPop()) {
+    } else {
+      _leave();
+    }
+  }
+
+  Future<void> _goHome() async {
+    await saveToFile();
+    if (mounted) _leave();
+  }
+
+  /// Back to where the editor was opened from, or to the home screen.
+  void _leave() {
+    if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     } else {
       context.go(HomeRoutes.routes.first.path);
@@ -1966,6 +2025,282 @@ class EditorState extends State<Editor> {
       }
       autosaveAfterDelay();
     });
+  }
+
+  /// The selection, if there is one on an existing page.
+  SelectResult? get _selection {
+    final select = currentTool;
+    if (select is! Select || !select.doneSelecting) return null;
+    final result = select.selectResult;
+    if (result.pageIndex < 0 || result.pageIndex >= coreInfo.pages.length) {
+      return null;
+    }
+    return result;
+  }
+
+  @override
+  Rect? get boundsOnScreen {
+    final selection = _selection;
+    if (selection == null || coreInfo.readOnly) return null;
+    final bounds = gnContentBounds(selection.strokes, selection.images);
+    final box = coreInfo.pages[selection.pageIndex].renderBox;
+    if (bounds == null || box == null || !box.attached) return null;
+    return Rect.fromPoints(
+      box.localToGlobal(bounds.topLeft),
+      box.localToGlobal(bounds.bottomRight),
+    );
+  }
+
+  @override
+  void pickColor() async {
+    final selection = _selection;
+    if (selection == null || selection.strokes.isEmpty) return;
+    final color = await showGnColorPopup(
+      context,
+      title: 'Color de la selección',
+      current: selection.strokes.first.color,
+    );
+    if (color == null || !mounted || _selection == null) return;
+    final colorChanges = <Stroke, Change<Color>>{};
+    for (final stroke in selection.strokes) {
+      // the highlighter stays see-through
+      final next = stroke.toolId == .highlighter
+          ? color.withAlpha(Highlighter.alpha)
+          : color;
+      colorChanges[stroke] = Change(previous: stroke.color, current: next);
+      stroke.color = next;
+    }
+    history.recordChange(
+      HistoricColorChange(
+        pageIndex: selection.pageIndex,
+        colorChanges: colorChanges,
+      ),
+    );
+    setState(() {});
+    coreInfo.pages[selection.pageIndex].redrawStrokes();
+    autosaveAfterDelay();
+  }
+
+  /// Where the copied content came from: only PNG images can go elsewhere.
+  static String _clipboardNote = '';
+
+  @override
+  void copy() {
+    final selection = _selection;
+    if (selection == null) return;
+    GnClipboard.set(selection.strokes, selection.images);
+    _clipboardNote = coreInfo.filePath;
+    setState(() {});
+  }
+
+  @override
+  void cut() {
+    if (_selection == null || coreInfo.readOnly) return;
+    copy();
+    delete();
+  }
+
+  @override
+  void duplicate() => _actions?.duplicateSelection();
+
+  @override
+  void delete() => _actions?.deleteSelection();
+
+  /// The state of the tools, as built last.
+  Toolbar? _actions;
+
+  @override
+  void pasteSelection() {
+    if (coreInfo.readOnly || GnClipboard.isEmpty) return;
+    final pageIndex = currentPageIndex;
+    final page = coreInfo.pages[pageIndex];
+    final source = gnContentBounds(GnClipboard.strokes, GnClipboard.images);
+    if (source == null) return;
+
+    // in the middle of what is on screen
+    final editorBox = context.findRenderObject()! as RenderBox;
+    final center =
+        page.renderBox?.globalToLocal(
+          editorBox.localToGlobal(editorBox.size.center(Offset.zero)),
+        ) ??
+        page.size.center(Offset.zero);
+    final shift =
+        Offset(
+          center.dx.clamp(0, page.size.width),
+          center.dy.clamp(0, page.size.height),
+        ) -
+        source.center;
+
+    final strokes = [
+      for (final stroke in GnClipboard.strokes)
+        stroke.scaled(.zero, 1)
+          ..page = page
+          ..pageIndex = pageIndex
+          ..shift(shift),
+    ];
+    final images = <EditorImage>[
+      for (final image in GnClipboard.images)
+        if (image is PngEditorImage)
+          PngEditorImage(
+            id: coreInfo.nextImageId++,
+            extension: image.extension,
+            imageProvider: image.imageProvider,
+            pageIndex: pageIndex,
+            pageSize: page.size,
+            naturalSize: image.naturalSize,
+            srcRect: image.srcRect,
+            dstRect: image.dstRect.shift(shift),
+            newImage: false,
+            onMoveImage: onMoveImage,
+            onDeleteImage: onDeleteImage,
+            onMiscChange: autosaveAfterDelay,
+            onLoad: () => setState(() {}),
+            assetCache: coreInfo.assetCache,
+          )
+        else if (_clipboardNote == coreInfo.filePath)
+          image.copy()
+            ..id = coreInfo.nextImageId++
+            ..pageIndex = pageIndex
+            ..dstRect = image.dstRect.shift(shift),
+    ];
+
+    setState(() {
+      createPage(pageIndex);
+      for (final stroke in strokes) {
+        page.insertStroke(stroke);
+      }
+      page.images.addAll(images);
+      history.recordChange(HistoricAdd(strokes: strokes, images: images));
+
+      // leave what was pasted selected, ready to be moved
+      currentTool = Select.currentSelect;
+      final bounds = gnContentBounds(strokes, images)!.inflate(10);
+      Select.currentSelect
+        ..selectResult = SelectResult(
+          pageIndex: pageIndex,
+          pageIndexStart: pageIndex,
+          strokes: strokes,
+          images: images,
+          path: Path()..addRect(bounds),
+        )
+        ..doneSelecting = true;
+    });
+    page.redrawStrokes();
+    autosaveAfterDelay();
+  }
+
+  void _say(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  void saveAsImage() async {
+    final selection = _selection;
+    if (selection == null) return;
+    final bytes = await gnRenderSelection(selection.strokes, selection.images);
+    if (bytes == null || !mounted) return;
+    await FileManager.exportFile(
+      '${p.basename(coreInfo.filePath)}-recorte.png',
+      bytes,
+      isImage: true,
+      context: context,
+    );
+  }
+
+  @override
+  void createSticker() async {
+    final selection = _selection;
+    if (selection == null) return;
+    final bytes = await gnRenderSelection(selection.strokes, selection.images);
+    if (bytes == null) return;
+    await GnStickerStore.add(bytes, '.png');
+    _say('Guardada en tus pegatinas');
+  }
+
+  /// What the selection was like when the resize handle was taken.
+  ({
+    Offset origin,
+    Offset grab,
+    List<Stroke> strokes,
+    List<Stroke> current,
+    Map<EditorImage, Rect> images,
+    Path path,
+  })?
+  _resize;
+
+  @override
+  void startResize(Offset position) {
+    final selection = _selection;
+    if (selection == null || coreInfo.readOnly) return;
+    final bounds = gnContentBounds(selection.strokes, selection.images);
+    final box = coreInfo.pages[selection.pageIndex].renderBox;
+    if (bounds == null || box == null) return;
+    _resize = (
+      origin: bounds.topLeft,
+      grab: box.globalToLocal(position),
+      strokes: [...selection.strokes],
+      current: [...selection.strokes],
+      images: {for (final image in selection.images) image: image.dstRect},
+      path: selection.path,
+    );
+  }
+
+  @override
+  void updateResize(Offset position) {
+    final resize = _resize, selection = _selection;
+    if (resize == null || selection == null) return;
+    final page = coreInfo.pages[selection.pageIndex];
+    final box = page.renderBox;
+    if (box == null) return;
+    final start = (resize.grab - resize.origin).distance;
+    if (start < 1) return;
+    final factor =
+        ((box.globalToLocal(position) - resize.origin).distance / start).clamp(
+          0.2,
+          5.0,
+        );
+
+    for (var i = 0; i < resize.strokes.length; i++) {
+      final scaled = resize.strokes[i].scaled(resize.origin, factor);
+      final index = page.strokes.indexOf(resize.current[i]);
+      if (index < 0) continue;
+      page.strokes[index] = scaled;
+      resize.current[i] = scaled;
+    }
+    selection.strokes
+      ..clear()
+      ..addAll(resize.current);
+    for (final MapEntry(key: image, value: rect) in resize.images.entries) {
+      image.dstRect = Rect.fromPoints(
+        resize.origin + (rect.topLeft - resize.origin) * factor,
+        resize.origin + (rect.bottomRight - resize.origin) * factor,
+      );
+    }
+    selection.path = resize.path.transform(
+      gnScaleMatrix(resize.origin, factor),
+    );
+    setState(() {});
+    page.redrawStrokes();
+  }
+
+  @override
+  void endResize() {
+    final resize = _resize;
+    _resize = null;
+    if (resize == null) return;
+    history.recordChange(
+      HistoricReplace(
+        removed: resize.strokes,
+        added: resize.current,
+        imageRects: {
+          for (final MapEntry(key: image, value: rect) in resize.images.entries)
+            image: Change(previous: rect, current: image.dstRect),
+        },
+      ),
+    );
+    autosaveAfterDelay();
   }
 
   /// Strokes and images remember their page number,
@@ -2355,6 +2690,7 @@ class EditorState extends State<Editor> {
     _delayedSaveTimer?.cancel();
     _watchServerTimer?.cancel();
     _lastSeenPointerCountTimer?.cancel();
+    _hold.cancel();
 
     _removeKeybindings();
 

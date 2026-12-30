@@ -191,6 +191,54 @@ class Stows {
     <String>[],
     volatile: !_isOnMainIsolate,
   );
+
+  /// The colors of the pen and highlighter dots, if changed by the user.
+  final gnInkColors = PlainStow(
+    'gnInkColors',
+    <String>[],
+    volatile: !_isOnMainIsolate,
+  );
+  final gnHighlighterColors = PlainStow(
+    'gnHighlighterColors',
+    <String>[],
+    volatile: !_isOnMainIsolate,
+  );
+
+  /// From 0 (as drawn) to 100 (very smoothed).
+  final gnStabilization = PlainStow(
+    'gnStabilization',
+    0,
+    volatile: !_isOnMainIsolate,
+  );
+  final gnDrawAndHold = PlainStow(
+    'gnDrawAndHold',
+    true,
+    volatile: !_isOnMainIsolate,
+  );
+  final gnLassoRect = PlainStow(
+    'gnLassoRect',
+    false,
+    volatile: !_isOnMainIsolate,
+  );
+  final gnLassoInk = PlainStow('gnLassoInk', true, volatile: !_isOnMainIsolate);
+  final gnLassoShapes = PlainStow(
+    'gnLassoShapes',
+    true,
+    volatile: !_isOnMainIsolate,
+  );
+  final gnLassoImages = PlainStow(
+    'gnLassoImages',
+    true,
+    volatile: !_isOnMainIsolate,
+  );
+
+  /// The choices of the last note created, to offer them again.
+  final gnLastNote = PlainStow(
+    'gnLastNote',
+    <String>[],
+    volatile: !_isOnMainIsolate,
+  );
+
   final eraserSize = PlainStow('eraserSize', 10, volatile: !_isOnMainIsolate);
   final eraserPartial = PlainStow(
     'eraserPartial',
