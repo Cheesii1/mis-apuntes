@@ -1,7 +1,7 @@
 import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:saber/components/goodnotes/gn_style.dart';
+import 'package:saber/components/goodnotes/gn_chrome.dart';
 import 'package:saber/components/navbar/responsive_navbar.dart';
 import 'package:saber/components/theming/saber_theme.dart';
 import 'package:saber/data/routes.dart';
@@ -25,7 +25,9 @@ class const BottomNavbar({
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => GnDark(child: Builder(builder: _bar));
+
+  Widget _bar(BuildContext context) {
     final platform = Theme.of(context).platform;
     final routes = HomeRoutes.routes;
 
@@ -51,7 +53,6 @@ class const BottomNavbar({
                           role: SemanticsRole.tab,
                           selected: i == selectedIndex,
                           child: _ToolbarButton(
-                            ink: GnInk.places[i % GnInk.places.length],
                             destination: routes[i].destination,
                             selected: i == selectedIndex,
                             select: () {
@@ -138,80 +139,41 @@ class GlassyContainer extends StatelessWidget {
 }
 
 class _ToolbarButton extends StatelessWidget {
-  const new({
-    required this.ink,
-    required this.destination,
-    required this.selected,
-    this.select,
-  });
+  const new({required this.destination, required this.selected, this.select});
 
-  final GnInk ink;
   final NavigationDestination destination;
   final bool selected;
   final VoidCallback? select;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
+    final colors = ColorScheme.of(context);
     final platform = Theme.of(context).platform;
     const borderRadius = BorderRadius.all(.circular(20));
-    final solid = ink.of(colorScheme);
-    final selectedBgColor = solid;
-    final bgColor = selected ? selectedBgColor : gnSoftInk(colorScheme, solid);
-    final iconColor = selected
-        ? gnOnInk(solid)
-        : gnReadableInk(solid, bgColor, contrast: 3);
-    final fgColor = selected ? gnOnInk(solid) : colorScheme.onSurface;
-    return AspectRatio(
-      aspectRatio: platform.isCupertino ? 1.5 : 1.4,
-      child: DecoratedBox(
-        decoration: ShapeDecoration(
-          color: bgColor,
-          shape: GnKeyBorder(
-            lipColor: gnLipInk(colorScheme, solid, solid: selected),
-            lip: selected ? 3 : 2,
-            borderRadius: borderRadius,
-          ),
-        ),
-        child: InkWell(
+    return Tooltip(
+      message: destination.label,
+      child: AspectRatio(
+        aspectRatio: platform.isCupertino ? 1.5 : 1.4,
+        child: Material(
+          // the place you're in is only shaded
+          color: selected ? colors.surfaceContainerHighest : Colors.transparent,
           borderRadius: borderRadius,
-          onTap: select,
-          hoverColor: selectedBgColor.withValues(
-            alpha: selectedBgColor.a * 0.5,
-          ),
-          focusColor: selectedBgColor.withValues(
-            alpha: selectedBgColor.a * 0.7,
-          ),
-          splashColor: solid.withValues(alpha: 0.5),
-          child: Column(
-            mainAxisAlignment: .center,
-            children: [
-              Flexible(
-                flex: 7,
+          child: InkWell(
+            borderRadius: borderRadius,
+            onTap: select,
+            child: Semantics(
+              label: destination.label,
+              child: Center(
                 child: IconTheme.merge(
-                  data: IconThemeData(color: iconColor, fill: 1),
+                  data: IconThemeData(
+                    color: colors.onSurface,
+                    fill: 0,
+                    size: 24,
+                  ),
                   child: destination.icon,
                 ),
               ),
-              Flexible(
-                flex: 3,
-                child: FittedBox(
-                  fit: .scaleDown,
-                  child: Text(
-                    destination.label,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: .w700,
-                      height: 1,
-                      overflow: .clip,
-                      color: fgColor,
-                    ),
-                    textAlign: .center,
-                    maxLines: 1,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

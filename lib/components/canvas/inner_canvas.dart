@@ -1,3 +1,4 @@
+import 'package:saber/components/goodnotes/gn_chrome.dart';
 import 'package:defer_pointer/defer_pointer.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:material_ui/material_ui.dart';
@@ -65,7 +66,7 @@ class _InnerCanvasState extends State<InnerCanvas> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final brightness = theme.brightness;
+    final brightness = GnPaperBrightness.of(context);
     final invert = stows.editorAutoInvert.value && brightness == .dark;
     final Color backgroundColor =
         widget.coreInfo.backgroundColor ?? InnerCanvas.defaultBackgroundColor;

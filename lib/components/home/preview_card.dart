@@ -1,3 +1,5 @@
+import 'package:saber/components/goodnotes/gn_chrome.dart';
+
 import 'dart:async';
 
 import 'package:go_router/go_router.dart';
@@ -100,7 +102,8 @@ class _PreviewCardState extends State<PreviewCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final invert = theme.brightness == .dark && stows.editorAutoInvert.value;
+    final invert =
+        GnPaperBrightness.of(context) == .dark && stows.editorAutoInvert.value;
 
     final borderWidth = MediaQuery.highContrastOf(context)
         ? kSaberBorderWidthAccessible

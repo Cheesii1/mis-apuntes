@@ -1,3 +1,5 @@
+import 'package:saber/components/goodnotes/gn_chrome.dart';
+
 import 'dart:math';
 
 import 'package:defer_pointer/defer_pointer.dart';
@@ -101,7 +103,7 @@ class _CanvasImageState extends State<CanvasImage> {
     if (widget.readOnly) active = false;
 
     final currentBrightness = widget.image.invertible
-        ? Theme.brightnessOf(context)
+        ? GnPaperBrightness.of(context)
         : Brightness.light;
 
     if (stows.editorAutoInvert.value && currentBrightness != imageBrightness) {

@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:saber/components/goodnotes/gn_style.dart';
+import 'package:saber/components/goodnotes/gn_chrome.dart';
 
 /// A Goodnotes-like menu that hangs from the button that opened it.
 ///
@@ -25,32 +25,36 @@ Future<T?> showGnDropdown<T>(
     context: anchor,
     barrierColor: Colors.black12,
     useSafeArea: false,
-    builder: (context) {
-      final colors = ColorScheme.of(context);
-      return CustomSingleChildLayout(
-        delegate: _Hanging(
-          button,
-          width,
-          // above the on-screen keyboard
-          MediaQuery.viewInsetsOf(context).bottom,
+    builder: (context) => CustomSingleChildLayout(
+      delegate: _Hanging(
+        button,
+        width,
+        // above the on-screen keyboard
+        MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: GnDark(
+        child: Builder(
+          builder: (context) {
+            final colors = ColorScheme.of(context);
+            return Material(
+              key: const Key('gn-dropdown'),
+              color: colors.surface,
+              elevation: 8,
+              shadowColor: Colors.black45,
+              clipBehavior: .antiAlias,
+              shape: RoundedRectangleBorder(
+                side: BorderSide(color: colors.outlineVariant),
+                borderRadius: const .all(.circular(14)),
+              ),
+              child: SingleChildScrollView(
+                padding: const .symmetric(vertical: 8),
+                child: Builder(builder: builder),
+              ),
+            );
+          },
         ),
-        child: Material(
-          key: const Key('gn-dropdown'),
-          color: colors.surface,
-          elevation: 8,
-          shadowColor: Colors.black45,
-          clipBehavior: .antiAlias,
-          shape: RoundedRectangleBorder(
-            side: BorderSide(color: colors.outlineVariant),
-            borderRadius: const .all(.circular(16)),
-          ),
-          child: SingleChildScrollView(
-            padding: const .symmetric(vertical: 8),
-            child: Builder(builder: builder),
-          ),
-        ),
-      );
-    },
+      ),
+    ),
   );
 }
 
@@ -132,7 +136,6 @@ class GnMenuItem extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
-    this.ink = GnInk.blue,
     this.subtitle,
     this.trailing,
     this.destructive = false,
@@ -140,8 +143,6 @@ class GnMenuItem extends StatelessWidget {
 
   final IconData icon;
 
-  /// The color of the key behind the icon; red if it is [destructive].
-  final GnInk ink;
   final String label;
   final String? subtitle, trailing;
   final VoidCallback? onTap;
@@ -157,13 +158,11 @@ class GnMenuItem extends StatelessWidget {
       dense: true,
       visualDensity: VisualDensity.standard,
       enabled: onTap != null,
-      leading: Opacity(
-        opacity: onTap == null ? 0.4 : 1,
-        child: GnIconTile(
-          ink: destructive ? .red : ink,
-          size: 34,
-          child: Icon(icon),
-        ),
+      leading: Icon(
+        icon,
+        color: onTap == null
+            ? (color ?? colors.onSurface).withValues(alpha: 0.4)
+            : color ?? colors.onSurface,
       ),
       textColor: color,
       title: Text(label, style: const TextStyle(fontSize: 15)),

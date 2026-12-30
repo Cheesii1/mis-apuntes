@@ -1,14 +1,15 @@
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:saber/components/goodnotes/gn_tab_bar.dart';
+import 'package:saber/components/goodnotes/gn_chrome.dart';
+import 'package:saber/components/goodnotes/gn_pen_icon.dart';
 import 'package:saber/components/goodnotes/gn_style.dart';
+import 'package:saber/components/goodnotes/gn_tab_bar.dart';
 import 'package:saber/components/goodnotes/gn_tool_layer.dart';
 import 'package:saber/components/goodnotes/gn_tool_strip.dart';
 import 'package:saber/components/theming/dynamic_material_app.dart';
 import 'package:saber/components/toolbar/toolbar.dart';
 import 'package:saber/data/goodnotes/shape_tool.dart';
-import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/_tool.dart';
 import 'package:saber/data/tools/eraser.dart';
 import 'package:saber/data/tools/laser_pointer.dart';
@@ -27,7 +28,6 @@ class GnTopBar extends StatelessWidget implements PreferredSizeWidget {
     required this.tabs,
     required this.onShowPages,
     required this.onAddPage,
-    required this.onStickers,
     required this.onMore,
     required this.onToggleOptions,
     required this.onShare,
@@ -60,7 +60,7 @@ class GnTopBar extends StatelessWidget implements PreferredSizeWidget {
   /// The first row: home button and document name.
   final Widget tabs;
 
-  final VoidCallback onShowPages, onStickers, onShare;
+  final VoidCallback onShowPages, onShare;
   final VoidCallback onToggleOptions;
 
   /// Given the context of the button, to hang the menu from it.
@@ -71,7 +71,7 @@ class GnTopBar extends StatelessWidget implements PreferredSizeWidget {
   final bool showTitleRow;
 
   static const _titleHeight = GnTabBar.height,
-      _toolHeight = 62.0,
+      _toolHeight = 56.0,
       _optionsHeight = 56.0;
 
   bool get _inline => width >= inlineOptionsWidth;
@@ -99,18 +99,23 @@ class GnTopBar extends StatelessWidget implements PreferredSizeWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => GnBar(child: Builder(builder: _bar));
+
+  Widget _bar(BuildContext context) {
     final current = actions.currentTool;
     final isShape = current is ShapePen || current is GnShapeTool;
     if (current is Pen && !isShape) _lastInk = current;
     final isInk = current is Pen && !isShape;
     final canEdit = !actions.readOnly;
 
+    final history = width >= historyButtonsWidth;
+    // phones: narrower buttons, so that they all fit
+    final sideWidth = history ? 44.0 : 38.0;
+    final penInUse = _lastInk ?? _inkPen();
     final tools = [
       GnButton(
+        width: sideWidth,
         key: const Key('gn-tool-lasso'),
-        ink: .violet,
-        label: 'Lazo',
         tooltip: t.editor.toolbar.select,
         selected: current is Select,
         onPressed: canEdit
@@ -119,117 +124,79 @@ class GnTopBar extends StatelessWidget implements PreferredSizeWidget {
         icon: const Icon(Symbols.lasso_select_rounded),
       ),
       GnButton(
+        width: sideWidth,
         key: const Key('gn-tool-pen'),
-        ink: .blue,
-        // its kinds (pen, ballpoint...) are named in the strip
-        label: 'Escribir',
-        tooltip: t.editor.pens.ballpointPen,
+        // shows the kind in use; the others are in the strip
+        tooltip: 'Escribir',
         selected: isInk,
         onPressed: canEdit
             ? () => _pick(isInk, () => _lastInk ?? _inkPen())
             : null,
-        mark: (_lastInk ?? _inkPen()).color,
-        icon: Icon(gnPenIcon(_lastInk ?? _inkPen())),
+        mark: penInUse.color,
+        icon: GnPenIcon(gnPenKind(penInUse), size: 23),
       ),
       GnButton(
+        width: sideWidth,
         key: const Key('gn-tool-eraser'),
-        ink: .pink,
-        label: 'Goma',
         tooltip: t.editor.toolbar.toggleEraser,
         selected: current is Eraser,
         onPressed: canEdit ? () => _pick(current is Eraser, Eraser.new) : null,
         icon: const Icon(Symbols.ink_eraser_rounded),
       ),
       GnButton(
+        width: sideWidth,
         key: const Key('gn-tool-text'),
-        ink: .blue,
-        label: 'Texto',
         tooltip: t.editor.toolbar.text,
         selected: actions.textEditing,
         onPressed: canEdit ? actions.toggleTextEditing : null,
         icon: const Icon(Symbols.title_rounded),
       ),
       GnButton(
-        key: const Key('gn-tool-sticker'),
-        ink: .amber,
-        label: 'Pegatina',
-        tooltip: 'Pegatinas',
-        onPressed: canEdit ? onStickers : null,
-        icon: const Icon(Symbols.sticker_rounded),
-      ),
-      GnButton(
+        width: sideWidth,
         key: const Key('gn-tool-image'),
-        ink: .teal,
-        label: 'Imagen',
         tooltip: t.editor.toolbar.photo,
         onPressed: canEdit ? actions.pickPhoto : null,
         icon: const Icon(Symbols.image_rounded),
       ),
       GnButton(
+        width: sideWidth,
         key: const Key('gn-tool-shapes'),
-        ink: .orange,
-        label: 'Figura',
         tooltip: t.editor.pens.shapePen,
         selected: isShape,
         onPressed: canEdit ? () => _pick(isShape, GnShapeTool.new) : null,
         icon: const Icon(Symbols.shapes_rounded),
       ),
-      GnButton(
-        key: const Key('gn-tool-laser'),
-        ink: .red,
-        label: 'Láser',
-        tooltip: t.editor.pens.laserPointer,
-        selected: current is LaserPointer,
-        // works even in read-only mode
-        onPressed: () => _pick(
-          current is LaserPointer,
-          () => LaserPointer.currentLaserPointer,
+      // lives in the "more" menu, and here only while it is in use
+      if (current is LaserPointer)
+        GnButton(
+          width: sideWidth,
+          key: const Key('gn-tool-laser'),
+          tooltip: t.editor.pens.laserPointer,
+          selected: true,
+          // back to writing; works even in read-only mode
+          onPressed: () => actions.setTool(_lastInk ?? _inkPen()),
+          icon: const Icon(Symbols.stylus_laser_pointer_rounded),
         ),
-        icon: const Icon(Symbols.stylus_laser_pointer_rounded),
-      ),
     ];
 
     final colors = ColorScheme.of(context);
-    final history = width >= historyButtonsWidth;
-    // phones: the buttons at the sides are just their icon
-    final compact = !history;
-    final sideWidth = compact ? 38.0 : 46.0;
     final left = [
       GnButton(
         key: const Key('gn-pages'),
-        ink: .violet,
-        label: compact ? null : 'Páginas',
         width: sideWidth,
         tooltip: t.editor.pages,
         selected: panels.pages,
         onPressed: onShowPages,
         icon: const Icon(Symbols.view_sidebar_rounded),
       ),
-      if (!stows.hideFingerDrawingToggle.value)
-        ValueListenableBuilder(
-          valueListenable: stows.editorFingerDrawing,
-          builder: (context, fingerDrawing, _) => GnButton(
-            ink: .teal,
-            label: compact ? null : 'Dedo',
-            width: sideWidth,
-            tooltip: t.editor.toolbar.toggleFingerDrawing,
-            selected: fingerDrawing,
-            onPressed: canEdit ? actions.toggleFingerDrawing : null,
-            icon: const Icon(Symbols.touch_app_rounded),
-          ),
-        ),
       if (history) ...[
         const GnDivider(),
         GnButton(
-          ink: .slate,
-          label: 'Deshacer',
           tooltip: t.editor.toolbar.undo,
           onPressed: canEdit && actions.isUndoPossible ? actions.undo : null,
           icon: const Icon(Symbols.undo_rounded),
         ),
         GnButton(
-          ink: .slate,
-          label: 'Rehacer',
           tooltip: t.editor.toolbar.redo,
           onPressed: canEdit && actions.isRedoPossible ? actions.redo : null,
           icon: const Icon(Symbols.redo_rounded),
@@ -240,8 +207,6 @@ class GnTopBar extends StatelessWidget implements PreferredSizeWidget {
       Builder(
         builder: (context) => GnButton(
           key: const Key('gn-add-page'),
-          ink: .green,
-          label: compact ? null : 'Añadir',
           width: sideWidth,
           tooltip: t.editor.menu.insertPage,
           onPressed: canEdit ? () => onAddPage(context) : null,
@@ -252,8 +217,6 @@ class GnTopBar extends StatelessWidget implements PreferredSizeWidget {
         key: shareKey,
         child: GnButton(
           key: const Key('gn-share'),
-          ink: .orange,
-          label: compact ? null : 'Exportar',
           width: sideWidth,
           tooltip: t.editor.toolbar.export,
           onPressed: canEdit ? onShare : null,
@@ -263,8 +226,6 @@ class GnTopBar extends StatelessWidget implements PreferredSizeWidget {
       Builder(
         builder: (context) => GnButton(
           key: const Key('gn-more'),
-          ink: .slate,
-          label: compact ? null : 'Más',
           width: sideWidth,
           tooltip: MaterialLocalizations.of(context).showMenuTooltip,
           onPressed: () => onMore(context),
@@ -273,8 +234,6 @@ class GnTopBar extends StatelessWidget implements PreferredSizeWidget {
       ),
       if (DynamicMaterialApp.isFullscreen)
         GnButton(
-          ink: .slate,
-          label: compact ? null : 'Salir',
           width: sideWidth,
           tooltip: t.editor.toolbar.fullscreen,
           onPressed: () =>
@@ -288,18 +247,20 @@ class GnTopBar extends StatelessWidget implements PreferredSizeWidget {
       listenable: panels,
       builder: (context, _) => !panels.options
           ? const SizedBox.shrink()
-          : GnToolStrip(
-              actions: actions,
-              onToggleSizeSlider: panels.toggleSizeSlider,
-              onChanged: panels.changed,
-              onPaste: onPaste,
-              onTextOptions: onTextOptions,
+          : GnDark(
+              child: GnToolStrip(
+                actions: actions,
+                onToggleSizeSlider: panels.toggleSizeSlider,
+                onChanged: panels.changed,
+                onPaste: onPaste,
+                onTextOptions: onTextOptions,
+              ),
             ),
     );
 
     Widget scrolling(List<Widget> children) => SingleChildScrollView(
       scrollDirection: .horizontal,
-      child: Row(spacing: 4, children: children),
+      child: Row(spacing: history ? 6 : 0, children: children),
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -315,23 +276,18 @@ class GnTopBar extends StatelessWidget implements PreferredSizeWidget {
             mainAxisSize: .min,
             children: [
               if (showTitleRow) SizedBox(height: _titleHeight, child: tabs),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: colors.surface,
-                  border: Border(
-                    bottom: BorderSide(color: colors.outlineVariant),
-                  ),
-                ),
+              ColoredBox(
+                color: colors.surface,
                 child: Column(
                   mainAxisSize: .min,
                   children: [
                     SizedBox(
-                      // the hairline is inside the preferred size
-                      height: _toolHeight - (_optionsRow ? 0 : 1),
+                      height: _toolHeight,
                       child: Padding(
                         padding: const .symmetric(horizontal: 6),
                         child: Row(
-                          spacing: 4,
+                          // phones: every pixel is for the buttons
+                          spacing: history ? 4 : 0,
                           children: [
                             ...left,
                             if (_inline) ...[
@@ -339,7 +295,12 @@ class GnTopBar extends StatelessWidget implements PreferredSizeWidget {
                               const GnDivider(),
                               ...tools,
                               const GnDivider(),
-                              Expanded(child: strip()),
+                              Expanded(
+                                child: Align(
+                                  alignment: .centerLeft,
+                                  child: strip(),
+                                ),
+                              ),
                             ] else
                               Expanded(child: Center(child: scrolling(tools))),
                             ...right,
@@ -349,8 +310,11 @@ class GnTopBar extends StatelessWidget implements PreferredSizeWidget {
                     ),
                     if (_optionsRow)
                       SizedBox(
-                        height: _optionsHeight - 1,
-                        child: Center(child: strip()),
+                        height: _optionsHeight,
+                        child: Padding(
+                          padding: const .fromLTRB(6, 2, 6, 6),
+                          child: Center(child: strip()),
+                        ),
                       ),
                   ],
                 ),

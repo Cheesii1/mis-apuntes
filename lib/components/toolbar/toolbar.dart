@@ -1,3 +1,5 @@
+import 'package:saber/components/goodnotes/gn_chrome.dart';
+
 import 'dart:io';
 
 import 'package:collapsible/collapsible.dart';
@@ -175,7 +177,7 @@ class _ToolbarState extends State<Toolbar> {
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.of(context);
 
-    final brightness = Theme.brightnessOf(context);
+    final brightness = GnPaperBrightness.of(context);
     final invert = stows.editorAutoInvert.value && brightness == .dark;
 
     final isToolbarVertical =

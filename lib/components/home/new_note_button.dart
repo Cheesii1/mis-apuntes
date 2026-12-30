@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/goodnotes/gn_chrome.dart';
 import 'package:saber/components/goodnotes/gn_new_note_dialog.dart';
 import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/components/home/new_folder_dialog.dart';
@@ -108,25 +109,32 @@ class NewNoteButton extends StatelessWidget {
     }
   }
 
-  Widget _entry(
-    String name,
-    IconData icon,
-    String label,
-    VoidCallback onTap, {
-    required GnInk ink,
-  }) => MenuItemButton(
-    key: Key('gn-new-$name'),
-    style: const ButtonStyle(
-      minimumSize: WidgetStatePropertyAll(Size(230, 52)),
-    ),
-    leadingIcon: GnIconTile(ink: ink, size: 36, child: Icon(icon)),
-    onPressed: onTap,
-    child: Text(label, style: const TextStyle(fontSize: 15, fontWeight: .w700)),
-  );
+  Widget _entry(String name, IconData icon, String label, VoidCallback onTap) =>
+      MenuItemButton(
+        key: Key('gn-new-$name'),
+        style: const ButtonStyle(
+          minimumSize: WidgetStatePropertyAll(Size(230, 48)),
+          padding: WidgetStatePropertyAll(.symmetric(horizontal: 16)),
+          shape: WidgetStatePropertyAll(RoundedRectangleBorder()),
+        ),
+        leadingIcon: Icon(icon),
+        onPressed: onTap,
+        child: Text(
+          label,
+          style: const TextStyle(fontSize: 15, fontWeight: .w500),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 500;
+    // the button keeps the app's color; its list is dark, like every menu
+    return GnDark(
+      child: Builder(builder: (context) => _menu(context, compact)),
+    );
+  }
+
+  Widget _menu(BuildContext context, bool compact) {
     return MenuAnchor(
       alignmentOffset: const Offset(0, 4),
       menuChildren: [
@@ -135,28 +143,19 @@ class NewNoteButton extends StatelessWidget {
           Symbols.menu_book_rounded,
           'Bloc de notas',
           () => _notebook(context),
-          ink: .blue,
         ),
         _entry(
           'quick',
           Symbols.edit_square_rounded,
           'Nota rápida',
           () => _quickNote(context),
-          ink: .violet,
         ),
-        _entry(
-          'image',
-          Symbols.image_rounded,
-          'Imagen',
-          () => _image(context),
-          ink: .teal,
-        ),
+        _entry('image', Symbols.image_rounded, 'Imagen', () => _image(context)),
         _entry(
           'folder',
           Symbols.folder_rounded,
           'Carpeta',
           () => _folder(context),
-          ink: .orange,
         ),
         const Divider(height: 8),
         _entry(
@@ -164,40 +163,26 @@ class NewNoteButton extends StatelessWidget {
           Symbols.download_rounded,
           'Importar',
           () => _import(context),
-          ink: .green,
         ),
       ],
       builder: (context, controller, _) => Padding(
         padding: const .symmetric(horizontal: 4),
+        // the one button with color
         child: FilledButton(
           key: const Key('gn-new'),
           onPressed: () =>
               controller.isOpen ? controller.close() : controller.open(),
-          // the same shape and height as the keys beside it
-          style:
-              gnKeyStyle(
-                ColorScheme.of(context),
-                ColorScheme.of(context).primary,
-                solid: true,
-                lip: 4,
-                radius: 14,
-              ).copyWith(
-                minimumSize: const WidgetStatePropertyAll(
-                  Size(0, GnButton.height),
-                ),
-                padding: WidgetStatePropertyAll(
-                  .fromLTRB(compact ? 10 : 18, 0, compact ? 10 : 18, 4),
-                ),
-                textStyle: WidgetStatePropertyAll(
-                  TextTheme.of(context).labelLarge
-                      ?.copyWith(fontSize: 15, fontWeight: .w800),
-                ),
-              ),
+          style: FilledButton.styleFrom(
+            backgroundColor: GnColors.bar,
+            foregroundColor: GnColors.on(GnColors.bar),
+            iconColor: GnColors.on(GnColors.bar),
+            padding: .symmetric(horizontal: compact ? 12 : 18),
+          ),
           child: Row(
             mainAxisSize: .min,
             spacing: 6,
             children: [
-              const Icon(Symbols.add_rounded, size: 20, weight: 600),
+              const Icon(Symbols.add_rounded, size: 20),
               if (!compact) const Text('Nuevo'),
               const Icon(Symbols.keyboard_arrow_down_rounded, size: 18),
             ],
