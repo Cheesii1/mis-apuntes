@@ -20,10 +20,11 @@ class const BrowseSortButton({super.key}) extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final sortMetric = useValueListenable(stows.browseSortMetric);
+    final compact = MediaQuery.sizeOf(context).width < 500;
     return GnButton(
       ink: .violet,
-      label: 'Ordenar',
-      width: 58,
+      label: compact ? null : 'Ordenar',
+      width: compact ? 42 : 58,
       tooltip: t.home.sort.sortBy,
       onPressed: () => _openDialog(context),
       icon: sortMetric.icon,

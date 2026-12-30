@@ -20,10 +20,11 @@ class const HomeLayoutButton({super.key}) extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final homeLayout = useValueListenable(stows.homeLayout);
+    final compact = MediaQuery.sizeOf(context).width < 500;
     return GnButton(
       ink: .teal,
-      label: 'Vista',
-      width: 58,
+      label: compact ? null : 'Vista',
+      width: compact ? 42 : 58,
       tooltip: t.home.layout.layout,
       onPressed: () => _openDialog(context),
       icon: homeLayout.icon,

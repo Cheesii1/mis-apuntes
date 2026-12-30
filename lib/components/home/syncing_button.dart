@@ -54,6 +54,8 @@ class const SyncingButton({super.key}) extends HookWidget {
     final percentage = getPercentage();
 
     final colors = ColorScheme.of(context);
+    final compact = MediaQuery.sizeOf(context).width < 500;
+    final size = Size(compact ? 42 : 76, compact ? 42 : GnButton.height);
     final onTap = stows.loggedIn
         ? onPressed
         : (debugForceButtonActive ? () {} : null);
@@ -62,9 +64,9 @@ class const SyncingButton({super.key}) extends HookWidget {
       onPressed: onTap,
       style: gnKeyStyle(colors, GnInk.green.of(colors)).copyWith(
         padding: const WidgetStatePropertyAll(.only(bottom: 3)),
-        fixedSize: const WidgetStatePropertyAll(Size(76, GnButton.height)),
-        minimumSize: const WidgetStatePropertyAll(Size(76, GnButton.height)),
-        maximumSize: const WidgetStatePropertyAll(Size(76, GnButton.height)),
+        fixedSize: WidgetStatePropertyAll(size),
+        minimumSize: WidgetStatePropertyAll(size),
+        maximumSize: WidgetStatePropertyAll(size),
         tapTargetSize: .shrinkWrap,
         visualDensity: VisualDensity.standard,
       ),
@@ -97,21 +99,22 @@ class const SyncingButton({super.key}) extends HookWidget {
               ],
             ),
           ),
-          Text(
-            'Sincronizar',
-            maxLines: 1,
-            softWrap: false,
-            textScaler: TextScaler.noScaling,
-            style: TextStyle(
-              color: onTap == null
-                  ? colors.onSurface.withValues(alpha: 0.32)
-                  : colors.onSurface,
-              fontSize: 10,
-              height: 1.25,
-              fontWeight: .w700,
-              letterSpacing: -0.1,
+          if (!compact)
+            Text(
+              'Sincronizar',
+              maxLines: 1,
+              softWrap: false,
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                color: onTap == null
+                    ? colors.onSurface.withValues(alpha: 0.32)
+                    : colors.onSurface,
+                fontSize: 10,
+                height: 1.25,
+                fontWeight: .w700,
+                letterSpacing: -0.1,
+              ),
             ),
-          ),
         ],
       ),
     );

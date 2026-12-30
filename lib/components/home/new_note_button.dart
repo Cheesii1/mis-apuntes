@@ -118,13 +118,10 @@ class NewNoteButton extends StatelessWidget {
     key: Key('gn-new-$name'),
     style: const ButtonStyle(
       minimumSize: WidgetStatePropertyAll(Size(230, 52)),
-      textStyle: WidgetStatePropertyAll(
-        TextStyle(fontSize: 15, fontWeight: .w700),
-      ),
     ),
     leadingIcon: GnIconTile(ink: ink, size: 36, child: Icon(icon)),
     onPressed: onTap,
-    child: Text(label),
+    child: Text(label, style: const TextStyle(fontSize: 15, fontWeight: .w700)),
   );
 
   @override
@@ -189,8 +186,9 @@ class NewNoteButton extends StatelessWidget {
                 padding: WidgetStatePropertyAll(
                   .fromLTRB(compact ? 10 : 18, 0, compact ? 10 : 18, 4),
                 ),
-                textStyle: const WidgetStatePropertyAll(
-                  TextStyle(fontSize: 15, fontWeight: .w800),
+                textStyle: WidgetStatePropertyAll(
+                  TextTheme.of(context).labelLarge
+                      ?.copyWith(fontSize: 15, fontWeight: .w800),
                 ),
               ),
           child: Row(
