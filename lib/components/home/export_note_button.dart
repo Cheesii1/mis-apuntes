@@ -4,6 +4,7 @@ import 'package:archive/archive_io.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/components/theming/adaptive_circular_progress_indicator.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/editor_exporter.dart';
@@ -87,8 +88,10 @@ class _ExportNoteButtonState extends State<ExportNoteButton> {
       dialRoot: (context, open, toggleChildren) {
         return _currentlyExporting
             ? AdaptiveCircularProgressIndicator.textStyled()
-            : IconButton(
-                padding: .zero,
+            : GnButton(
+                ink: .green,
+                label: 'Exportar',
+                width: 60,
                 tooltip: t.home.tooltips.exportNote,
                 onPressed: toggleChildren,
                 icon: const Icon(Icons.share),

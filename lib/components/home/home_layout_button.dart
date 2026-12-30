@@ -2,6 +2,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/i18n/strings.g.dart';
 import 'package:stow_codecs/stow_codecs.dart';
@@ -19,12 +20,11 @@ class const HomeLayoutButton({super.key}) extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final homeLayout = useValueListenable(stows.homeLayout);
-    return IconButton(
-      padding: const .all(4),
-      constraints: const BoxConstraints(
-        minWidth: kMinInteractiveDimension,
-        minHeight: kMinInteractiveDimension,
-      ),
+    return GnButton(
+      ink: .teal,
+      label: 'Vista',
+      width: 58,
+      tooltip: t.home.layout.layout,
       onPressed: () => _openDialog(context),
       icon: homeLayout.icon,
     );

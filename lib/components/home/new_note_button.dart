@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/goodnotes/gn_new_note_dialog.dart';
+import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/components/home/new_folder_dialog.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/routes.dart';
@@ -107,16 +108,24 @@ class NewNoteButton extends StatelessWidget {
     }
   }
 
-  Widget _entry(String name, IconData icon, String label, VoidCallback onTap) =>
-      MenuItemButton(
-        key: Key('gn-new-$name'),
-        style: const ButtonStyle(
-          minimumSize: WidgetStatePropertyAll(Size(220, 48)),
-        ),
-        leadingIcon: Icon(icon),
-        onPressed: onTap,
-        child: Text(label),
-      );
+  Widget _entry(
+    String name,
+    IconData icon,
+    String label,
+    VoidCallback onTap, {
+    required GnInk ink,
+  }) => MenuItemButton(
+    key: Key('gn-new-$name'),
+    style: const ButtonStyle(
+      minimumSize: WidgetStatePropertyAll(Size(230, 52)),
+      textStyle: WidgetStatePropertyAll(
+        TextStyle(fontSize: 15, fontWeight: .w700),
+      ),
+    ),
+    leadingIcon: GnIconTile(ink: ink, size: 36, child: Icon(icon)),
+    onPressed: onTap,
+    child: Text(label),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -129,19 +138,28 @@ class NewNoteButton extends StatelessWidget {
           Symbols.menu_book_rounded,
           'Bloc de notas',
           () => _notebook(context),
+          ink: .blue,
         ),
         _entry(
           'quick',
           Symbols.edit_square_rounded,
           'Nota rápida',
           () => _quickNote(context),
+          ink: .violet,
         ),
-        _entry('image', Symbols.image_rounded, 'Imagen', () => _image(context)),
+        _entry(
+          'image',
+          Symbols.image_rounded,
+          'Imagen',
+          () => _image(context),
+          ink: .teal,
+        ),
         _entry(
           'folder',
           Symbols.folder_rounded,
           'Carpeta',
           () => _folder(context),
+          ink: .orange,
         ),
         const Divider(height: 8),
         _entry(
@@ -149,6 +167,7 @@ class NewNoteButton extends StatelessWidget {
           Symbols.download_rounded,
           'Importar',
           () => _import(context),
+          ink: .green,
         ),
       ],
       builder: (context, controller, _) => Padding(
@@ -157,11 +176,23 @@ class NewNoteButton extends StatelessWidget {
           key: const Key('gn-new'),
           onPressed: () =>
               controller.isOpen ? controller.close() : controller.open(),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(0, 40),
-            padding: .symmetric(horizontal: compact ? 10 : 18),
-            shape: const StadiumBorder(),
-          ),
+          // a pill, and a key like the rest
+          style:
+              gnKeyStyle(
+                ColorScheme.of(context),
+                ColorScheme.of(context).primary,
+                solid: true,
+                lip: 4,
+                radius: 24,
+              ).copyWith(
+                minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
+                padding: WidgetStatePropertyAll(
+                  .fromLTRB(compact ? 10 : 18, 0, compact ? 10 : 18, 4),
+                ),
+                textStyle: const WidgetStatePropertyAll(
+                  TextStyle(fontSize: 15, fontWeight: .w800),
+                ),
+              ),
           child: Row(
             mainAxisSize: .min,
             spacing: 6,
