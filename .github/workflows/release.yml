@@ -68,6 +68,14 @@ jobs:
             echo "keyAlias=misapuntes"
             echo "storeFile=$RUNNER_TEMP/mis-apuntes.jks"
           } > android/key.properties
+      # GitHub's machines can have less memory than gradle.properties asks for
+      - name: Limit the memory of Gradle
+        run: |
+          mkdir -p "$HOME/.gradle"
+          {
+            echo "org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=1G"
+            echo "kotlin.daemon.jvmargs=-Xmx2G"
+          } >> "$HOME/.gradle/gradle.properties"
       - name: Build
         run: >-
           flutter build apk --release --target-platform android-arm64
