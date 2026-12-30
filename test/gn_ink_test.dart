@@ -145,6 +145,87 @@ void main() {
       expect(held(zigzag), isNull);
     });
 
+    test('without holding, figures and long lines are tidied', () {
+      Stroke? tidy(List<Offset> points) =>
+          GnDrawAndHold.tidy(strokeThrough(points));
+
+      final box = Offset.zero & const Size(160, 120);
+      expect(
+        tidy(
+          byHand([
+            box.topLeft,
+            box.topRight,
+            box.bottomRight,
+            box.bottomLeft,
+            box.topLeft,
+          ]),
+        ),
+        isA<RectangleStroke>(),
+      );
+      expect(tidy(byHand(circle)), isA<CircleStroke>());
+      expect(tidy(byHand([Offset.zero, const Offset(200, 3)])), isNotNull);
+    });
+
+    test('without holding, letters and numbers are never touched', () {
+      // about the size of handwriting, big titles included
+      List<Offset> round(double width, double height) =>
+          shapeOutline(.circle, Offset.zero, Offset(width, height));
+      final writing = {
+        'o': round(24, 26),
+        'a capital O': round(50, 60),
+        '0': round(30, 46),
+        'D': [
+          Offset.zero,
+          const Offset(0, 60),
+          const Offset(30, 50),
+          const Offset(40, 30),
+          const Offset(30, 10),
+          Offset.zero,
+        ],
+        'l': [Offset.zero, const Offset(2, 70)],
+        '1': [const Offset(0, 15), const Offset(14, 0), const Offset(14, 60)],
+        '7': [Offset.zero, const Offset(40, 0), const Offset(10, 70)],
+        'a minus sign': [Offset.zero, const Offset(60, 1)],
+        'L': [Offset.zero, const Offset(0, 90), const Offset(60, 90)],
+        'a word in one go': [
+          for (var i = 0; i <= 120; i++)
+            Offset(i * 2.5 + 12 * sin(i / 3), 18 * cos(i / 3)),
+        ],
+        'a big scribble': [
+          const Offset(0, 0),
+          const Offset(200, 20),
+          const Offset(30, 90),
+          const Offset(180, 140),
+          const Offset(90, 10),
+          const Offset(10, 150),
+          const Offset(4, 6),
+        ],
+      };
+      for (final MapEntry(key: name, value: points) in writing.entries) {
+        expect(
+          GnDrawAndHold.tidy(strokeThrough(byHand(points))),
+          isNull,
+          reason: name,
+        );
+      }
+    });
+
+    test('the highlighter is only made straight, never into a shape', () {
+      expect(
+        GnDrawAndHold.tidy(strokeThrough(byHand(circle), toolId: .highlighter)),
+        isNull,
+      );
+      expect(
+        GnDrawAndHold.tidy(
+          strokeThrough(
+            byHand([Offset.zero, const Offset(300, 0)]),
+            toolId: .highlighter,
+          ),
+        ),
+        isNotNull,
+      );
+    });
+
     test('the end of a held line can still be moved', () {
       final onScreen = strokeThrough([
         for (var x = 0; x <= 300; x += 10) Offset(x + 0, 0),

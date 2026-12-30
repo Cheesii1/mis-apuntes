@@ -1,5 +1,6 @@
 Novedades de esta versión:
 
+- Las rectas, círculos, cuadrados y otras figuras se enderezan al levantar el lápiz. Con «Deshacer» o «Dejar el mío» recuperas tu trazo.
 - Arreglado: cada uno de los tres grosores guarda el tamaño que le pongas, en cada bolígrafo.
 - Icono nuevo: una «m» escrita a mano y subrayada sobre azul.
 - Aspecto más limpio, en blanco y azul, con modo claro y modo oscuro.

@@ -20,6 +20,21 @@ class GnDrawAndHold {
   /// Smaller drawings are left alone, so handwriting is never changed.
   static const minSize = 60.0;
 
+  /// Without holding, the limits are higher, so that letters, numbers and
+  /// their strokes are not taken for shapes. In page units: a page is about
+  /// 1000 wide and handwriting 20 to 50 tall.
+  static const minTidyLine = 100.0, minTidyShape = 80.0;
+
+  /// The clean version of [stroke], just drawn, if it is clearly a line or a
+  /// shape. Highlighter strokes are only ever made straight.
+  static Stroke? tidy(Stroke stroke) => recognize(
+    stroke,
+    minLine: minTidyLine,
+    minShape: minTidyShape,
+    strict: true,
+    linesOnly: stroke.toolId == .highlighter,
+  )?.$1;
+
   Timer? _timer;
   Offset _anchor = .zero;
   VoidCallback? _onStill;
@@ -100,11 +115,18 @@ class GnDrawAndHold {
 
   /// The stroke to keep, the points to show while held,
   /// and the ends if it is a line. Null if [stroke] looks like nothing.
-  static (Stroke, List<Offset>, (Offset, Offset)?)? recognize(Stroke stroke) {
+  /// With [strict], only what follows the line or shape closely counts.
+  static (Stroke, List<Offset>, (Offset, Offset)?)? recognize(
+    Stroke stroke, {
+    double minLine = minSize,
+    double minShape = minSize,
+    bool strict = false,
+    bool linesOnly = false,
+  }) {
     final points = stroke.centerLine;
     if (points.length < 3) return null;
     final box = _boundsOf(points);
-    if (box.longestSide < minSize) return null;
+    if (box.longestSide < min(minLine, minShape)) return null;
 
     var length = 0.0;
     for (var i = 1; i < points.length; i++) {
@@ -131,8 +153,8 @@ class GnDrawAndHold {
     // open: only a straight line
     if (gap > length * 0.2) {
       // going back and forth along a line is not a line
-      if (length > gap * 1.25) return null;
-      final tolerance = max(6.0, gap * 0.07);
+      if (gap < minLine || length > gap * 1.25) return null;
+      final tolerance = strict ? max(4.0, gap * 0.04) : max(6.0, gap * 0.07);
       final straight = points.every(
         (point) => _distanceToSegment(point, from, to) <= tolerance,
       );
@@ -141,7 +163,10 @@ class GnDrawAndHold {
       return (polyline(line), line, (from, to));
     }
 
-    if (box.shortestSide < minSize / 2) return null;
+    if (linesOnly) return null;
+    if (box.longestSide < minShape || box.shortestSide < minShape / 2) {
+      return null;
+    }
     final corners = _corners(points, box.size.bottomRight(.zero).distance);
     final ellipseError = _ellipseError(points, box);
     final rectError = _rectError(points, box);
@@ -187,6 +212,12 @@ class GnDrawAndHold {
 
     // triangles, rhombuses and other shapes with few corners
     if (corners.length != 3 && corners.length != 4) return null;
+    // a scribble can have few corners too
+    if (strict &&
+        _polygonError(points, corners) >
+            box.size.bottomRight(.zero).distance * 0.025) {
+      return null;
+    }
     final polygon = pointsThrough([...corners, corners.first]);
     return (polyline(polygon), polygon, null);
   }
@@ -205,6 +236,22 @@ class GnDrawAndHold {
     if (squared == 0) return to.distance;
     final t = ((to.dx * along.dx + to.dy * along.dy) / squared).clamp(0.0, 1.0);
     return (point - (a + along * t)).distance;
+  }
+
+  /// How far the points are from the sides of the polygon, on average.
+  static double _polygonError(List<Offset> points, List<Offset> corners) {
+    var total = 0.0;
+    for (final point in points) {
+      total += [
+        for (var i = 0; i < corners.length; i++)
+          _distanceToSegment(
+            point,
+            corners[i],
+            corners[(i + 1) % corners.length],
+          ),
+      ].reduce(min);
+    }
+    return total / points.length;
   }
 
   /// How far the points are from the ellipse that fills [box], on average.

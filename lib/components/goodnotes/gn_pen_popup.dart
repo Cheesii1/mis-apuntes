@@ -138,6 +138,18 @@ class _GnPenPopupState extends State<GnPenPopup> {
                 setState(() => stows.gnStabilization.value = value.round()),
           ),
           SwitchListTile(
+            key: const Key('gn-auto-shapes'),
+            contentPadding: .zero,
+            title: const Text('Enderezar figuras solas'),
+            subtitle: const Text(
+              'Las rectas, círculos y cuadrados quedan limpios al levantar el '
+              'lápiz. Con Deshacer recuperas tu trazo.',
+            ),
+            value: stows.autoStraightenLines.value,
+            onChanged: (value) =>
+                setState(() => stows.autoStraightenLines.value = value),
+          ),
+          SwitchListTile(
             key: const Key('gn-draw-and-hold'),
             contentPadding: .zero,
             title: const Text('Dibujar y aguantar'),

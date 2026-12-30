@@ -509,8 +509,10 @@ class _SettingsPageState extends State<SettingsPage> {
                   },
                 ),
                 SettingsSwitch(
-                  title: t.settings.prefLabels.autoStraightenLines,
-                  subtitle: t.settings.prefDescriptions.autoStraightenLines,
+                  title: 'Enderezar líneas y figuras solas',
+                  subtitle:
+                      'Al levantar el lápiz, una recta, un círculo o un '
+                      'cuadrado quedan limpios. Con Deshacer recuperas tu trazo.',
                   icon: Icons.straighten,
                   pref: stows.autoStraightenLines,
                 ),

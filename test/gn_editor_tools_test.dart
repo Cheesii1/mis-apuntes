@@ -29,6 +29,7 @@ void main() {
     stows.editorFingerDrawing.value = true;
     stows.gnInkColors.value = [];
     stows.gnPenSizes.value = [];
+    stows.autoStraightenLines.value = true;
     GnClipboard.clear();
 
     await tester.pumpWidget(
@@ -99,8 +100,36 @@ void main() {
     expect(pageOf(state).strokes.single, isA<RectangleStroke>());
   });
 
-  testGoldens('without holding it stays as drawn', (tester) async {
+  testGoldens('a figure is straightened on lifting the pen', (tester) async {
     final state = await openEditor(tester);
+
+    await draw(tester, state, rectangle);
+    expect(pageOf(state).strokes.single, isA<RectangleStroke>());
+
+    // undo gives the drawing back, and then takes it away
+    state.undo();
+    await tester.pumpAndSettle();
+    expect(pageOf(state).strokes.single, isNot(isA<RectangleStroke>()));
+    state.undo();
+    await tester.pumpAndSettle();
+    expect(pageOf(state).strokes, isEmpty);
+  });
+
+  testGoldens('the message also keeps the drawing as it was', (tester) async {
+    final state = await openEditor(tester);
+    await draw(tester, state, rectangle);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Dejar el mío'));
+    await tester.pumpAndSettle();
+
+    expect(pageOf(state).strokes.single, isNot(isA<RectangleStroke>()));
+  });
+
+  testGoldens('with the option off it stays as drawn', (tester) async {
+    final state = await openEditor(tester);
+    stows.autoStraightenLines.value = false;
+    addTearDown(() => stows.autoStraightenLines.value = true);
 
     await draw(tester, state, rectangle);
 

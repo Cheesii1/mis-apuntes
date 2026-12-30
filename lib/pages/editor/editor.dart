@@ -611,7 +611,42 @@ class EditorState extends State<Editor> implements GnSelectionActions {
 
   static const changePageThreshold = 50.0;
 
+  /// Puts [next] where [previous] is, as a change that can be undone.
+  void _swapStroke(EditorPage page, Stroke previous, Stroke next) {
+    page.strokes.remove(previous);
+    page.insertStroke(next);
+    history.recordChange(HistoricReplace(removed: [previous], added: [next]));
+  }
+
+  /// Says that a drawing was straightened, and lets it be as it was.
+  void _offerOwnStroke(Stroke tidied, Stroke original) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: .floating,
+        width: min(360, MediaQuery.sizeOf(context).width - 32),
+        duration: const Duration(seconds: 4),
+        persist: false,
+        content: const Text('Trazo enderezado'),
+        action: SnackBarAction(
+          label: 'Dejar el mío',
+          onPressed: () {
+            if (!mounted || tidied.pageIndex >= coreInfo.pages.length) return;
+            final page = coreInfo.pages[tidied.pageIndex];
+            if (!page.strokes.contains(tidied)) return;
+            setState(() => _swapStroke(page, tidied, original));
+            page.redrawStrokes();
+            autosaveAfterDelay();
+          },
+        ),
+      ),
+    );
+  }
+
   void onDrawStart(ScaleStartDetails details) {
+    // out of the way while writing
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
     final page = coreInfo.pages[dragPageIndex!];
     final position = page.renderBox!.globalToLocal(details.focalPoint);
     history.canRedo = false;
@@ -841,17 +876,22 @@ class EditorState extends State<Editor> implements GnSelectionActions {
         if (newStroke == null) return;
         if (newStroke.isEmpty) return;
 
-        if (held == null &&
-            stows.autoStraightenLines.value &&
-            currentTool is! ShapePen &&
-            currentTool is! GnShapeTool &&
-            newStroke.isStraightLine()) {
-          newStroke.convertToLine();
-        }
+        final tidied =
+            held == null &&
+                stows.autoStraightenLines.value &&
+                currentTool is! ShapePen &&
+                currentTool is! GnShapeTool
+            ? GnDrawAndHold.tidy(newStroke)
+            : null;
 
         createPage(newStroke.pageIndex);
         page.insertStroke(newStroke);
         history.recordChange(HistoricAdd(strokes: [newStroke], images: []));
+        if (tidied != null) {
+          // a change of its own, so that undoing it brings the drawing back
+          _swapStroke(page, newStroke, tidied);
+          _offerOwnStroke(tidied, newStroke);
+        }
       } else if (currentTool is Eraser) {
         final eraser = currentTool as Eraser;
         final erased = eraser.onDragEnd();
