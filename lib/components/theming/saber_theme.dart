@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/data/constants.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:sbn/font_fallbacks.dart';
@@ -14,12 +15,96 @@ abstract class SaberTheme {
     TargetPlatform platform,
   ) {
     colorScheme = _adjustColorScheme(colorScheme, platform);
+    final textTheme = _Components.textTheme(platform, colorScheme);
+
+    // every button is a key: raised, colored, and it sinks when pressed
+    final primary = colorScheme.primary;
+    final label = textTheme.labelLarge?.copyWith(fontWeight: .w700);
+    final solidKey = gnKeyStyle(colorScheme, primary, solid: true, lip: 4)
+        .copyWith(
+          minimumSize: const WidgetStatePropertyAll(Size(64, 44)),
+          padding: const WidgetStatePropertyAll(.fromLTRB(20, 0, 20, 4)),
+          textStyle: WidgetStatePropertyAll(label),
+        );
+    final paleKey = gnKeyStyle(colorScheme, primary).copyWith(
+      minimumSize: const WidgetStatePropertyAll(Size(64, 42)),
+      padding: const WidgetStatePropertyAll(.fromLTRB(16, 0, 16, 3)),
+      textStyle: WidgetStatePropertyAll(label),
+    );
+    final outlinedKey = paleKey.copyWith(
+      backgroundColor: WidgetStatePropertyAll(colorScheme.surface),
+      side: WidgetStatePropertyAll(
+        BorderSide(color: gnLipInk(colorScheme, primary), width: 2),
+      ),
+    );
+    // for the controls that only know selected from not selected
+    WidgetStateProperty<Color?> whenSelected(Color yes, Color no) =>
+        WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? yes : no,
+        );
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
-      textTheme: _Components.textTheme(platform, colorScheme),
+      textTheme: textTheme,
       platform: platform,
+      filledButtonTheme: FilledButtonThemeData(style: solidKey),
+      elevatedButtonTheme: ElevatedButtonThemeData(style: paleKey),
+      textButtonTheme: TextButtonThemeData(style: paleKey),
+      outlinedButtonTheme: OutlinedButtonThemeData(style: outlinedKey),
+      iconButtonTheme: IconButtonThemeData(
+        style: gnKeyStyle(
+          colorScheme,
+          primary,
+        ).copyWith(padding: const WidgetStatePropertyAll(.only(bottom: 3))),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: primary,
+        foregroundColor: colorScheme.onPrimary,
+        shape: GnKeyBorder(
+          lipColor: gnLipInk(colorScheme, primary, solid: true),
+          lip: 4,
+          borderRadius: const .all(.circular(16)),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: whenSelected(
+            primary,
+            gnSoftInk(colorScheme, primary),
+          ),
+          foregroundColor: whenSelected(colorScheme.onPrimary, primary),
+          side: WidgetStatePropertyAll(
+            BorderSide(color: gnLipInk(colorScheme, primary), width: 1.5),
+          ),
+          shape: const WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: .all(.circular(12))),
+          ),
+          textStyle: WidgetStatePropertyAll(label),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        color: whenSelected(primary, gnSoftInk(colorScheme, primary)),
+        checkmarkColor: colorScheme.onPrimary,
+        labelStyle: label?.copyWith(
+          color: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? colorScheme.onPrimary
+                : colorScheme.onSurface,
+          ),
+        ),
+        side: BorderSide(color: gnLipInk(colorScheme, primary)),
+        shape: const RoundedRectangleBorder(borderRadius: .all(.circular(10))),
+      ),
+      toggleButtonsTheme: ToggleButtonsThemeData(
+        color: primary,
+        fillColor: primary,
+        selectedColor: colorScheme.onPrimary,
+        borderColor: gnLipInk(colorScheme, primary),
+        selectedBorderColor: primary,
+        borderWidth: 1.5,
+      ),
+      listTileTheme: ListTileThemeData(iconColor: primary),
       progressIndicatorTheme: _Components.progressIndicatorTheme,
       cardColor: colorScheme.surface,
       cardTheme: _Components.cardTheme(colorScheme),

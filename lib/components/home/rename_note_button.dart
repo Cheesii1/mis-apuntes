@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/components/theming/adaptive_alert_dialog.dart';
 import 'package:saber/components/theming/adaptive_text_field.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
@@ -20,8 +21,10 @@ class RenameNoteButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      padding: .zero,
+    return GnButton(
+      ink: .blue,
+      label: 'Renombrar',
+      width: 68,
       tooltip: t.home.renameNote.renameNote,
       onPressed: () {
         showDialog(

@@ -76,13 +76,16 @@ class _GnSelectionOverlayState extends State<GnSelectionOverlay> {
     String tooltip,
     IconData icon,
     VoidCallback onPressed, {
-    Color? color,
-  }) => IconButton(
+    required GnInk ink,
+    required String label,
+  }) => GnButton(
     key: Key('gn-select-$key'),
     tooltip: tooltip,
-    visualDensity: VisualDensity.compact,
+    ink: ink,
+    label: label,
+    width: 50,
     onPressed: onPressed,
-    icon: Icon(icon, size: 20, color: color),
+    icon: Icon(icon),
   );
 
   @override
@@ -95,7 +98,7 @@ class _GnSelectionOverlayState extends State<GnSelectionOverlay> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        const menuWidth = 340.0, menuHeight = 52.0;
+        const menuWidth = 344.0, menuHeight = 68.0;
         final below = bounds.bottom + 20;
         final top = below + menuHeight < constraints.maxHeight
             ? below
@@ -114,37 +117,47 @@ class _GnSelectionOverlayState extends State<GnSelectionOverlay> {
               child: GnPill(
                 child: Row(
                   mainAxisSize: .min,
+                  spacing: 4,
                   children: [
                     _button(
                       'color',
                       t.editor.toolbar.toggleColors,
                       Symbols.palette_rounded,
                       actions.pickColor,
+                      ink: .blue,
+                      label: 'Color',
                     ),
                     _button(
                       'cut',
                       'Cortar',
                       Symbols.content_cut_rounded,
                       actions.cut,
+                      ink: .orange,
+                      label: 'Cortar',
                     ),
                     _button(
                       'duplicate',
                       t.editor.selectionBar.duplicate,
                       Symbols.control_point_duplicate_rounded,
                       actions.duplicate,
+                      ink: .green,
+                      label: 'Duplicar',
                     ),
                     _button(
                       'sticker',
                       'Crear pegatina',
                       Symbols.add_reaction_rounded,
                       actions.createSticker,
+                      ink: .amber,
+                      label: 'Pegatina',
                     ),
                     _button(
                       'delete',
                       t.editor.selectionBar.delete,
                       Symbols.delete_rounded,
                       actions.delete,
-                      color: ColorScheme.of(context).error,
+                      ink: .pink,
+                      label: 'Borrar',
                     ),
                     PopupMenuButton<VoidCallback>(
                       key: const Key('gn-select-more'),

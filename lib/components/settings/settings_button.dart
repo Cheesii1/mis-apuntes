@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/goodnotes/gn_style.dart';
 
 class SettingsButton extends StatelessWidget {
   const new({
@@ -22,7 +23,12 @@ class SettingsButton extends StatelessWidget {
         contentPadding: const .symmetric(vertical: 4, horizontal: 16),
         leading: AnimatedSwitcher(
           duration: const Duration(milliseconds: 100),
-          child: Icon(icon, key: ValueKey(icon)),
+          child: GnIconTile(
+            key: ValueKey(icon),
+            ink: .blue,
+            size: 40,
+            child: Icon(icon),
+          ),
         ),
         title: Text(title, style: const TextStyle(fontSize: 18)),
         subtitle: Text(subtitle ?? '', style: const TextStyle(fontSize: 13)),

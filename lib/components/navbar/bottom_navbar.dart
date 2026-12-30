@@ -1,7 +1,7 @@
 import 'dart:ui';
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/components/navbar/responsive_navbar.dart';
 import 'package:saber/components/theming/saber_theme.dart';
 import 'package:saber/data/routes.dart';
@@ -51,6 +51,7 @@ class const BottomNavbar({
                           role: SemanticsRole.tab,
                           selected: i == selectedIndex,
                           child: _ToolbarButton(
+                            ink: GnInk.places[i % GnInk.places.length],
                             destination: routes[i].destination,
                             selected: i == selectedIndex,
                             select: () {
@@ -86,7 +87,7 @@ class GlassyContainer extends StatelessWidget {
     if (platform.isCupertino) {
       background = colorScheme.surfaceContainer.withValues(alpha: 0.7);
     } else {
-      background = colorScheme.primaryContainer;
+      background = colorScheme.surface;
     }
 
     return SizedBox(
@@ -137,8 +138,14 @@ class GlassyContainer extends StatelessWidget {
 }
 
 class _ToolbarButton extends StatelessWidget {
-  const new({required this.destination, required this.selected, this.select});
+  const new({
+    required this.ink,
+    required this.destination,
+    required this.selected,
+    this.select,
+  });
 
+  final GnInk ink;
   final NavigationDestination destination;
   final bool selected;
   final VoidCallback? select;
@@ -147,26 +154,22 @@ class _ToolbarButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.of(context);
     final platform = Theme.of(context).platform;
-    const borderRadius = BorderRadius.all(.circular(32));
-    final selectedBgColor = platform.isCupertino
-        ? colorScheme.onPrimaryContainer.withValues(alpha: 0.15)
-        : (platform == .linux && colorScheme.brightness == .light
-              ? colorScheme.shadow.withValues(alpha: 0.15)
-              : colorScheme.surface);
-    final bgColor = selected ? selectedBgColor : Colors.transparent;
-    final fgColor = selected
-        ? (platform.isCupertino
-              ? Color.lerp(
-                  CupertinoColors.systemBlue,
-                  colorScheme.onSurface,
-                  0.4,
-                )
-              : colorScheme.onSurface)
-        : colorScheme.onPrimaryContainer;
+    const borderRadius = BorderRadius.all(.circular(20));
+    final solid = ink.of(colorScheme);
+    final selectedBgColor = solid;
+    final bgColor = selected ? selectedBgColor : gnSoftInk(colorScheme, solid);
+    final iconColor = selected ? gnOnInk(solid) : solid;
+    final fgColor = selected ? gnOnInk(solid) : colorScheme.onSurface;
     return AspectRatio(
       aspectRatio: platform.isCupertino ? 1.5 : 1.4,
       child: DecoratedBox(
-        decoration: BoxDecoration(color: bgColor, borderRadius: borderRadius),
+        decoration: ShapeDecoration(
+          color: bgColor,
+          shape: GnKeyBorder(
+            lipColor: gnLipInk(colorScheme, solid, solid: selected),
+            borderRadius: borderRadius,
+          ),
+        ),
         child: InkWell(
           borderRadius: borderRadius,
           onTap: select,
@@ -176,32 +179,33 @@ class _ToolbarButton extends StatelessWidget {
           focusColor: selectedBgColor.withValues(
             alpha: selectedBgColor.a * 0.7,
           ),
-          splashColor: platform.isCupertino
-              ? CupertinoColors.systemBlue.withValues(alpha: 0.5)
-              : colorScheme.primary.withValues(alpha: 0.5),
+          splashColor: solid.withValues(alpha: 0.5),
           child: Column(
             mainAxisAlignment: .center,
             children: [
               Flexible(
                 flex: 7,
                 child: IconTheme.merge(
-                  data: IconThemeData(color: fgColor),
+                  data: IconThemeData(color: iconColor, fill: 1),
                   child: destination.icon,
                 ),
               ),
               Flexible(
                 flex: 3,
-                child: Text(
-                  destination.label,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: .w500,
-                    height: 1,
-                    overflow: .clip,
-                    color: fgColor,
+                child: FittedBox(
+                  fit: .scaleDown,
+                  child: Text(
+                    destination.label,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: .w700,
+                      height: 1,
+                      overflow: .clip,
+                      color: fgColor,
+                    ),
+                    textAlign: .center,
+                    maxLines: 1,
                   ),
-                  textAlign: .center,
-                  maxLines: 1,
                 ),
               ),
             ],

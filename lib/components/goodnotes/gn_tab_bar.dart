@@ -1,6 +1,7 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/data/prefs.dart';
 
 /// The home button and one tab per open document. The one of [currentPath]
@@ -33,6 +34,11 @@ class GnTabBar extends StatelessWidget {
     tooltip: 'Cerrar pestaña',
     visualDensity: .compact,
     iconSize: 16,
+    // too small to be a key of its own
+    style: const ButtonStyle(
+      backgroundColor: WidgetStatePropertyAll(Colors.transparent),
+      shape: WidgetStatePropertyAll(CircleBorder()),
+    ),
     onPressed: () => onClose(path),
     icon: const Icon(Symbols.close_rounded),
   );
@@ -94,7 +100,21 @@ class GnTabBar extends StatelessWidget {
               key: const Key('gn-home'),
               tooltip: 'Pantalla de inicio',
               onPressed: onHome,
-              icon: const Icon(Symbols.home_rounded),
+              style:
+                  gnKeyStyle(
+                    colors,
+                    GnInk.blue.of(colors),
+                    solid: true,
+                    radius: 10,
+                  ).copyWith(
+                    padding: const WidgetStatePropertyAll(.only(bottom: 3)),
+                    fixedSize: const WidgetStatePropertyAll(Size(44, 36)),
+                    minimumSize: const WidgetStatePropertyAll(Size(44, 36)),
+                    maximumSize: const WidgetStatePropertyAll(Size(44, 36)),
+                    tapTargetSize: .shrinkWrap,
+                    visualDensity: VisualDensity.standard,
+                  ),
+              icon: const Icon(Symbols.home_rounded, size: 21, fill: 1),
             ),
             if (!current) Flexible(flex: 2, child: _current(colors, false)),
             for (final path in paths)

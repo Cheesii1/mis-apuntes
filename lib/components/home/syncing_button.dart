@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/components/theming/adaptive_icon.dart';
 import 'package:saber/data/nextcloud/saber_syncer.dart';
 import 'package:saber/data/prefs.dart';
@@ -52,36 +53,63 @@ class const SyncingButton({super.key}) extends HookWidget {
 
     final percentage = getPercentage();
 
+    final colors = ColorScheme.of(context);
+    final onTap = stows.loggedIn
+        ? onPressed
+        : (debugForceButtonActive ? () {} : null);
+
     return IconButton(
-      onPressed: stows.loggedIn
-          ? onPressed
-          : (debugForceButtonActive ? () {} : null),
-      padding: const .all(4),
-      constraints: const BoxConstraints(
-        minWidth: kMinInteractiveDimension,
-        minHeight: kMinInteractiveDimension,
+      onPressed: onTap,
+      style: gnKeyStyle(colors, GnInk.green.of(colors)).copyWith(
+        padding: const WidgetStatePropertyAll(.only(bottom: 3)),
+        fixedSize: const WidgetStatePropertyAll(Size(76, GnButton.height)),
+        minimumSize: const WidgetStatePropertyAll(Size(76, GnButton.height)),
+        maximumSize: const WidgetStatePropertyAll(Size(76, GnButton.height)),
+        tapTargetSize: .shrinkWrap,
+        visualDensity: VisualDensity.standard,
       ),
-      icon: Stack(
-        alignment: .center,
+      icon: Column(
+        mainAxisSize: .min,
         children: [
-          Positioned.fill(
-            child: AnimatedOpacity(
-              opacity: (stows.loggedIn && (percentage ?? 0) < 1) ? 1 : 0,
-              duration: const Duration(milliseconds: 200),
-              child: _AnimatedCircularProgressIndicator(
-                duration: const Duration(milliseconds: 200),
-                percentage: percentage,
-              ),
+          SizedBox.square(
+            dimension: 27,
+            child: Stack(
+              alignment: .center,
+              children: [
+                Positioned.fill(
+                  child: AnimatedOpacity(
+                    opacity: (stows.loggedIn && (percentage ?? 0) < 1) ? 1 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: _AnimatedCircularProgressIndicator(
+                      duration: const Duration(milliseconds: 200),
+                      percentage: percentage,
+                    ),
+                  ),
+                ),
+                const Padding(
+                  padding: .all(4),
+                  child: AdaptiveIcon(
+                    icon: Icons.sync,
+                    cupertinoIcon: CupertinoIcons.arrow_2_circlepath,
+                    size: 19,
+                  ),
+                ),
+              ],
             ),
           ),
-          const Padding(
-            padding: .all(4),
-            child: AspectRatio(
-              aspectRatio: 1,
-              child: AdaptiveIcon(
-                icon: Icons.sync,
-                cupertinoIcon: CupertinoIcons.arrow_2_circlepath,
-              ),
+          Text(
+            'Sincronizar',
+            maxLines: 1,
+            softWrap: false,
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(
+              color: onTap == null
+                  ? colors.onSurface.withValues(alpha: 0.32)
+                  : colors.onSurface,
+              fontSize: 10,
+              height: 1.25,
+              fontWeight: .w700,
+              letterSpacing: -0.1,
             ),
           ),
         ],

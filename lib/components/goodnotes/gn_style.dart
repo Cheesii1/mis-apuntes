@@ -9,72 +9,301 @@ abstract class GnColors {
       : const Color(0xFF0F1115);
 }
 
-/// A toolbar button: tinted and with its icon filled in when [selected].
+/// The inks of the pencil case: every kind of button keeps its own, so it can
+/// be found by color before reading its name.
+enum GnInk {
+  blue(Color(0xFF2456E6), Color(0xFF8AA6FF)),
+  pink(Color(0xFFD12F6C), Color(0xFFFF8FB7)),
+  violet(Color(0xFF6B3FE0), Color(0xFFB79CFF)),
+  orange(Color(0xFFD25309), Color(0xFFFFA562)),
+  green(Color(0xFF0B8050), Color(0xFF5FD39E)),
+  teal(Color(0xFF087A90), Color(0xFF5CD2E3)),
+  amber(Color(0xFFF2A900), Color(0xFFFFD257)),
+  red(Color(0xFFD42B2B), Color(0xFFFF8A8A)),
+  slate(Color(0xFF4A5672), Color(0xFFB3BDD1));
+
+  new(this.light, this.dark);
+
+  /// The places of the home screen, in the order they're listed.
+  static const places = [blue, orange, violet, slate];
+
+  final Color light, dark;
+
+  Color of(ColorScheme colors) => colors.brightness == .light ? light : dark;
+}
+
+/// A key that stands out from the page: rounded, with a darker bottom edge
+/// that gets thinner while it's pressed.
+class GnKeyBorder extends RoundedRectangleBorder {
+  const new({
+    required this.lipColor,
+    this.lip = 3,
+    super.side,
+    super.borderRadius = const BorderRadius.all(Radius.circular(12)),
+  });
+
+  final Color lipColor;
+  final double lip;
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    if (lip > 0 && lipColor.a > 0) {
+      final key = borderRadius.resolve(textDirection).toRRect(rect);
+      canvas.drawPath(
+        Path.combine(
+          PathOperation.difference,
+          Path()..addRRect(key),
+          Path()..addRRect(key.shift(Offset(0, -lip))),
+        ),
+        Paint()..color = lipColor,
+      );
+    }
+    super.paint(canvas, rect, textDirection: textDirection);
+  }
+
+  @override
+  GnKeyBorder copyWith({
+    BorderSide? side,
+    BorderRadiusGeometry? borderRadius,
+  }) => GnKeyBorder(
+    lipColor: lipColor,
+    lip: lip,
+    side: side ?? this.side,
+    borderRadius: borderRadius ?? this.borderRadius,
+  );
+
+  GnKeyBorder _lerp(GnKeyBorder a, GnKeyBorder b, double t) => GnKeyBorder(
+    lipColor: Color.lerp(a.lipColor, b.lipColor, t)!,
+    lip: a.lip + (b.lip - a.lip) * t,
+    side: BorderSide.lerp(a.side, b.side, t),
+    borderRadius: BorderRadiusGeometry.lerp(a.borderRadius, b.borderRadius, t)!,
+  );
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) =>
+      a is GnKeyBorder ? _lerp(a, this, t) : super.lerpFrom(a, t);
+
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) =>
+      b is GnKeyBorder ? _lerp(this, b, t) : super.lerpTo(b, t);
+
+  @override
+  bool operator ==(Object other) =>
+      other is GnKeyBorder &&
+      other.lipColor == lipColor &&
+      other.lip == lip &&
+      other.side == side &&
+      other.borderRadius == borderRadius;
+
+  @override
+  int get hashCode => Object.hash(lipColor, lip, side, borderRadius);
+}
+
+/// What can be read on top of a solid [ink].
+Color gnOnInk(Color ink) =>
+    ink.computeLuminance() > 0.33 ? const Color(0xFF1C2333) : Colors.white;
+
+/// The pale face of a key that isn't selected.
+Color gnSoftInk(ColorScheme colors, Color ink) => Color.alphaBlend(
+  ink.withValues(alpha: colors.brightness == .light ? 0.13 : 0.22),
+  colors.surface,
+);
+
+/// The bottom edge of a pale key, or of a [solid] one.
+Color gnLipInk(ColorScheme colors, Color ink, {bool solid = false}) => solid
+    ? Color.lerp(ink, Colors.black, 0.38)!
+    : Color.alphaBlend(ink.withValues(alpha: 0.45), colors.surface);
+
+/// The look of every button: a key in one [ink], pale until it is [solid].
+ButtonStyle gnKeyStyle(
+  ColorScheme colors,
+  Color ink, {
+  bool solid = false,
+  double radius = 12,
+  double lip = 3,
+  BorderSide side = BorderSide.none,
+}) {
+  final face = solid ? ink : gnSoftInk(colors, ink);
+  final edge = gnLipInk(colors, ink, solid: solid);
+  final content = solid ? gnOnInk(ink) : ink;
+  final off = colors.onSurface;
+  WidgetStateProperty<Color> unlessDisabled(Color normal, Color disabled) =>
+      WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.disabled) ? disabled : normal,
+      );
+
+  return ButtonStyle(
+    backgroundColor: unlessDisabled(face, off.withValues(alpha: 0.06)),
+    foregroundColor: unlessDisabled(content, off.withValues(alpha: 0.32)),
+    iconColor: unlessDisabled(content, off.withValues(alpha: 0.32)),
+    overlayColor: WidgetStateProperty.resolveWith((states) {
+      final over = solid ? gnOnInk(ink) : ink;
+      if (states.contains(WidgetState.pressed)) {
+        return over.withValues(alpha: 0.18);
+      }
+      if (states.contains(WidgetState.hovered) ||
+          states.contains(WidgetState.focused)) {
+        return over.withValues(alpha: 0.1);
+      }
+      return Colors.transparent;
+    }),
+    elevation: const WidgetStatePropertyAll(0),
+    shape: WidgetStateProperty.resolveWith(
+      (states) => GnKeyBorder(
+        lipColor: edge,
+        // pressing it sinks it
+        lip: states.contains(WidgetState.disabled)
+            ? 0
+            : states.contains(WidgetState.pressed)
+            ? 1
+            : lip,
+        side: states.contains(WidgetState.focused)
+            ? BorderSide(color: colors.onSurface, width: 2)
+            : side,
+        borderRadius: .circular(radius),
+      ),
+    ),
+  );
+}
+
+/// A toolbar button: a key in its own [ink] with its name under the icon,
+/// solid when [selected].
 class GnButton extends StatelessWidget {
   const new({
     super.key,
     required this.icon,
     required this.tooltip,
     required this.onPressed,
+    required this.ink,
+    this.label,
     this.selected = false,
     this.mark,
+    this.width = 46,
   });
 
   final Widget icon;
   final String tooltip;
   final VoidCallback? onPressed;
+  final GnInk ink;
+
+  /// The name shown under the icon.
+  final String? label;
   final bool selected;
 
   /// The ink this button writes with, shown as a small stroke under the icon.
   final Color? mark;
 
+  final double width;
+
+  static const height = 50.0, _lip = 3.0;
+
   @override
   Widget build(BuildContext context) {
     final colors = ColorScheme.of(context);
-    Widget child = IconTheme.merge(
-      data: IconThemeData(fill: selected ? 1 : 0),
-      child: icon,
-    );
-    if (mark case final mark?) {
-      child = Column(
-        mainAxisSize: .min,
-        children: [
-          child,
+    final color = ink.of(colors);
+    final text = onPressed == null
+        ? colors.onSurface.withValues(alpha: 0.32)
+        : selected
+        ? gnOnInk(color)
+        : colors.onSurface;
+    final size = Size(width, label == null ? 42 : height);
+
+    final child = Column(
+      mainAxisSize: .min,
+      children: [
+        IconTheme.merge(
+          data: const IconThemeData(fill: 1, weight: 500),
+          child: icon,
+        ),
+        if (mark case final mark?)
           Container(
             key: const Key('gn-ink-mark'),
-            width: 18,
+            width: 20,
             height: 4,
             decoration: BoxDecoration(
               color: mark.withValues(alpha: 1),
               borderRadius: const .all(.circular(2)),
-              // black ink still shows on a dark bar, and white on a light one
-              border: Border.all(color: colors.outline, width: 0.5),
+              // black ink still shows on a dark key, and white on a light one
+              border: Border.all(color: colors.surface, width: 0.8),
             ),
           ),
-        ],
-      );
-    }
+        if (label case final label?)
+          Text(
+            label,
+            maxLines: 1,
+            softWrap: false,
+            overflow: .visible,
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(
+              color: text,
+              fontSize: 10,
+              height: 1.25,
+              fontWeight: .w700,
+              letterSpacing: -0.1,
+            ),
+          ),
+      ],
+    );
 
     return IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
       isSelected: selected,
       icon: child,
-      style: IconButton.styleFrom(
-        foregroundColor: selected ? colors.primary : colors.onSurface,
-        disabledForegroundColor: colors.onSurface.withValues(alpha: 0.3),
-        backgroundColor: selected
-            ? colors.primaryContainer
-            : Colors.transparent,
-        shape: const RoundedRectangleBorder(borderRadius: .all(.circular(10))),
-        padding: .zero,
-        fixedSize: const Size.square(40),
+      style: gnKeyStyle(colors, color, solid: selected).copyWith(
+        padding: const WidgetStatePropertyAll(.only(bottom: _lip)),
+        fixedSize: WidgetStatePropertyAll(size),
+        minimumSize: WidgetStatePropertyAll(size),
         // the Linux theme caps icon buttons below this
-        maximumSize: const Size.square(40),
-        iconSize: 24,
+        maximumSize: WidgetStatePropertyAll(size),
+        iconSize: const WidgetStatePropertyAll(21),
         tapTargetSize: .shrinkWrap,
         // desktops default to a denser layout, which fights the fixed size
         visualDensity: VisualDensity.standard,
+      ),
+    );
+  }
+}
+
+/// A small colored key behind an icon, for rows that are tapped as a whole.
+class GnIconTile extends StatelessWidget {
+  const new({
+    super.key,
+    required this.ink,
+    required this.child,
+    this.selected = false,
+    this.size = 36,
+  });
+
+  final GnInk ink;
+  final Widget child;
+  final bool selected;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context);
+    final color = ink.of(colors);
+    return Container(
+      width: size,
+      height: size,
+      padding: const .only(bottom: 3),
+      alignment: .center,
+      decoration: ShapeDecoration(
+        color: selected ? color : gnSoftInk(colors, color),
+        shape: GnKeyBorder(
+          lipColor: gnLipInk(colors, color, solid: selected),
+          borderRadius: const .all(.circular(10)),
+        ),
+      ),
+      child: IconTheme.merge(
+        data: IconThemeData(
+          color: selected ? gnOnInk(color) : color,
+          size: size * 0.58,
+          fill: 1,
+          weight: 500,
+        ),
+        child: child,
       ),
     );
   }
@@ -106,16 +335,15 @@ class GnPill extends StatelessWidget {
     final colors = ColorScheme.of(context);
     return Material(
       color: colors.surface,
-      elevation: 3,
+      elevation: 4,
       shadowColor: Colors.black38,
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: colors.outlineVariant),
-        borderRadius: const .all(.circular(14)),
+      shape: GnKeyBorder(
+        lipColor: gnLipInk(colors, colors.primary),
+        lip: 4,
+        side: BorderSide(color: gnLipInk(colors, colors.primary)),
+        borderRadius: const .all(.circular(18)),
       ),
-      child: Padding(
-        padding: const .symmetric(horizontal: 8, vertical: 4),
-        child: child,
-      ),
+      child: Padding(padding: const .fromLTRB(8, 6, 8, 10), child: child),
     );
   }
 }

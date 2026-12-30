@@ -1,5 +1,6 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/data/goodnotes/line_style.dart';
 import 'package:saber/data/goodnotes/pen_sizes.dart';
 import 'package:saber/data/prefs.dart';
@@ -38,29 +39,40 @@ class _GnPenPopupState extends State<GnPenPopup> {
     required bool selected,
     required Pen Function() pen,
   }) => Expanded(
-    child: InkWell(
-      key: Key('gn-popup-pen-$name'),
-      borderRadius: const .all(.circular(10)),
-      onTap: () => Navigator.of(context).pop(selected ? null : pen()),
-      child: Container(
-        padding: const .symmetric(vertical: 10, horizontal: 4),
-        decoration: BoxDecoration(
-          color: selected ? ColorScheme.of(context).primaryContainer : null,
-          borderRadius: const .all(.circular(10)),
-        ),
-        child: Column(
-          spacing: 6,
-          children: [
-            Icon(icon, size: 24, fill: selected ? 1 : 0),
-            Text(
-              label,
-              textAlign: .center,
-              maxLines: 2,
-              style: Theme.of(context).textTheme.labelSmall,
+    child: Builder(
+      builder: (context) {
+        final colors = ColorScheme.of(context);
+        final ink = (name == 'highlighter' ? GnInk.amber : GnInk.blue).of(
+          colors,
+        );
+        return Padding(
+          padding: const .symmetric(horizontal: 3),
+          child: TextButton(
+            key: Key('gn-popup-pen-$name'),
+            style: gnKeyStyle(colors, ink, solid: selected).copyWith(
+              minimumSize: const WidgetStatePropertyAll(Size(0, 68)),
+              padding: const WidgetStatePropertyAll(.fromLTRB(2, 8, 2, 11)),
             ),
-          ],
-        ),
-      ),
+            onPressed: () => Navigator.of(context).pop(selected ? null : pen()),
+            child: Column(
+              mainAxisSize: .min,
+              spacing: 6,
+              children: [
+                Icon(icon, size: 24, fill: 1),
+                Text(
+                  label,
+                  textAlign: .center,
+                  maxLines: 2,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: selected ? gnOnInk(ink) : colors.onSurface,
+                    fontWeight: .w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     ),
   );
 

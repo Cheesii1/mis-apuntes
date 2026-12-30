@@ -82,7 +82,7 @@ class CanvasHud extends HookWidget {
               ),
             ),
             Positioned(
-              top: 85,
+              top: 87,
               left: 5,
               child: CanvasGestureLockBtn(
                 lock: axisAlignedPanLock,
