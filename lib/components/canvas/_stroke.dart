@@ -10,6 +10,7 @@ import 'package:saber/components/canvas/_circle_stroke.dart';
 import 'package:saber/components/canvas/_rectangle_stroke.dart';
 import 'package:saber/data/extensions/list_extensions.dart';
 import 'package:saber/data/extensions/point_extensions.dart';
+import 'package:saber/data/goodnotes/line_style.dart';
 import 'package:saber/data/goodnotes/partial_erase.dart';
 import 'package:sbn/has_size.dart';
 import 'package:sbn/tool_id.dart';
@@ -35,6 +36,9 @@ class Stroke {
   bool pressureEnabled;
   final StrokeOptions options;
 
+  /// Whole, dashed or dotted.
+  GnLineStyle lineStyle = .solid;
+
   List<Offset>? _lowQualityPolygon, _highQualityPolygon;
   List<Offset> get lowQualityPolygon =>
       _lowQualityPolygon ??= getPolygon(quality: .low);
@@ -42,9 +46,41 @@ class Stroke {
       _highQualityPolygon ??= getPolygon(quality: .high);
 
   Path? _lowQualityPath, _highQualityPath;
-  Path get lowQualityPath =>
-      _lowQualityPath ??= getPath(lowQualityPolygon, smooth: false);
-  Path get highQualityPath => _highQualityPath ??= getPath(highQualityPolygon);
+  Path get lowQualityPath => _lowQualityPath ??= lineStyle == .solid
+      ? getPath(lowQualityPolygon, smooth: false)
+      : _dashPath();
+  Path get highQualityPath => _highQualityPath ??= lineStyle == .solid
+      ? getPath(highQualityPolygon)
+      : _dashPath();
+
+  /// The line the dashes and dots run along, and whether it closes on itself.
+  @protected
+  List<Offset> get dashLine => [
+    for (final point in getStrokePoints(points, options: options)) point.point,
+  ];
+  @protected
+  bool get isLoop => false;
+
+  List<List<Offset>> get _dashes => gnDashes(
+    dashLine,
+    options.size,
+    lineStyle,
+    closed: isLoop,
+    finished: options.isComplete,
+  );
+
+  Path _dashPath() {
+    final path = Path();
+    for (final dash in _dashes) {
+      path.addPolygon(dash, true);
+    }
+    return path;
+  }
+
+  /// The area of the ink, gaps included.
+  Rect get inkBounds => lineStyle == .solid
+      ? highQualityPath.getBounds()
+      : (Path()..addPolygon(highQualityPolygon, true)).getBounds();
 
   void shift(Offset offset) {
     if (offset == .zero) return;
@@ -143,13 +179,15 @@ class Stroke {
     }
 
     return Stroke(
-      color: color,
-      pressureEnabled: pressureEnabled,
-      options: options,
-      pageIndex: pageIndex,
-      page: page,
-      toolId: toolId,
-    )..points.addAll(points);
+        color: color,
+        pressureEnabled: pressureEnabled,
+        options: options,
+        pageIndex: pageIndex,
+        page: page,
+        toolId: toolId,
+      )
+      ..lineStyle = .parse(json['ls'])
+      ..points.addAll(points);
   }
   Map<String, dynamic> toJson() {
     // these json keys should not be the same as the ones in [StrokeOptions.toJson]
@@ -163,6 +201,7 @@ class Stroke {
       'ty': toolId.id,
       'pe': pressureEnabled,
       'c': color.toARGB32(),
+      if (lineStyle != .solid) 'ls': lineStyle.name,
     }..addAll(options.toJson());
   }
 
@@ -202,6 +241,7 @@ class Stroke {
           page: page,
           toolId: toolId,
         )
+        ..lineStyle = lineStyle
         ..points.addAll([
           for (final point in points)
             PointVector(
@@ -326,18 +366,22 @@ class Stroke {
   }
 
   String toSvgPath() {
-    String toSvgPoint(Offset point) {
-      return '${point.dx} '
-          '${page.size.height - point.dy}';
-    }
+    if (lineStyle != .solid) return dashedSvgPath();
 
     // Remove NaN points, and convert to SVG coordinates
     final svgPoints = highQualityPolygon
         .where((offset) => offset.isFinite)
-        .map(toSvgPoint);
+        .map(_svgPoint);
 
     return svgPoints.isNotEmpty ? 'M${svgPoints.join('L')}' : '';
   }
+
+  String _svgPoint(Offset point) =>
+      '${point.dx} ${page.size.height - point.dy}';
+
+  @protected
+  String dashedSvgPath() =>
+      [for (final dash in _dashes) 'M${dash.map(_svgPoint).join('L')}Z'].join();
 
   double get maxY {
     return points.isEmpty ? 0 : points.map((point) => point.y).reduce(max);
@@ -440,10 +484,8 @@ class Stroke {
   bool mayTouch(Offset center, double radius) {
     if (this is CircleStroke || this is RectangleStroke) return true;
     if (points.isEmpty) return false;
-    return lowQualityPath
-        .getBounds()
-        .inflate(radius + options.size + 20)
-        .contains(center);
+    final bounds = lineStyle == .solid ? lowQualityPath.getBounds() : inkBounds;
+    return bounds.inflate(radius + options.size + 20).contains(center);
   }
 
   /// What is left of this stroke after rubbing out a circle:
@@ -460,32 +502,37 @@ class Stroke {
     return [
       for (final piece in pieces)
         Stroke(
-          color: color,
-          pressureEnabled: pressureEnabled && !isShape,
-          options: isShape
-              ? options.copyWith(
-                  thinning: 0,
-                  smoothing: 0,
-                  streamline: 0,
-                  simulatePressure: false,
-                  isComplete: true,
-                )
-              : options.copyWith(),
-          pageIndex: pageIndex,
-          page: page,
-          toolId: toolId,
-        )..points.addAll(piece),
+            color: color,
+            pressureEnabled: pressureEnabled && !isShape,
+            options: isShape
+                ? options.copyWith(
+                    thinning: 0,
+                    smoothing: 0,
+                    streamline: 0,
+                    simulatePressure: false,
+                    isComplete: true,
+                  )
+                : options.copyWith(),
+            pageIndex: pageIndex,
+            page: page,
+            toolId: toolId,
+          )
+          ..lineStyle = lineStyle
+          ..points.addAll(piece),
     ];
   }
 
-  Stroke copy() => Stroke(
-    color: color,
-    pressureEnabled: pressureEnabled,
-    options: options.copyWith(),
-    pageIndex: pageIndex,
-    page: page,
-    toolId: toolId,
-  )..points.addAll(points);
+  Stroke copy() =>
+      Stroke(
+          color: color,
+          pressureEnabled: pressureEnabled,
+          options: options.copyWith(),
+          pageIndex: pageIndex,
+          page: page,
+          toolId: toolId,
+        )
+        ..lineStyle = lineStyle
+        ..points.addAll(points);
 }
 
 class StrokeQuality {

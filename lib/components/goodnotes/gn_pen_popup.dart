@@ -1,5 +1,7 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/data/goodnotes/line_style.dart';
+import 'package:saber/data/goodnotes/pen_sizes.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/highlighter.dart';
 import 'package:saber/data/tools/pen.dart';
@@ -82,6 +84,7 @@ class _GnPenPopupState extends State<GnPenPopup> {
                 // the stroke must show on the panel, whatever its color
                 color: _readable(pen.color, ColorScheme.of(context)),
                 width: pen.options.size.clamp(2, 24),
+                style: GnPenSizes.lineStyle(pen),
               ),
             ),
           ),
@@ -117,6 +120,20 @@ class _GnPenPopupState extends State<GnPenPopup> {
               ),
             ],
           ),
+          if (pen is! Highlighter) ...[
+            const SizedBox(height: 12),
+            SegmentedButton<GnLineStyle>(
+              key: const Key('gn-popup-line-style'),
+              showSelectedIcon: false,
+              segments: [
+                for (final style in GnLineStyle.values)
+                  ButtonSegment(value: style, label: Text(style.label)),
+              ],
+              selected: {GnPenSizes.lineStyle(pen)},
+              onSelectionChanged: (value) =>
+                  setState(() => GnPenSizes.setLineStyle(pen, value.single)),
+            ),
+          ],
           const Divider(height: 24),
           Row(
             children: [
@@ -167,29 +184,81 @@ class _GnPenPopupState extends State<GnPenPopup> {
   }
 }
 
-/// A sample line with the color and thickness of the pen.
+/// A short line drawn whole, dashed or dotted, in the color of the text.
+class const GnLineIcon(final GnLineStyle style, {super.key})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: const Size(30, 16),
+    painter: _PreviewPainter(
+      color: IconTheme.of(context).color ?? ColorScheme.of(context).onSurface,
+      width: 3,
+      style: style,
+      wavy: false,
+    ),
+  );
+}
+
+/// A sample line with the color, thickness and kind of line of the pen.
 class const _PreviewPainter({
   required final Color color,
   required final double width,
+  required final GnLineStyle style,
+  final bool wavy = true,
 }) extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
-    canvas.drawPath(
-      Path()
-        ..moveTo(w * 0.15, h * 0.55)
-        ..cubicTo(w * 0.35, h * 1.05, w * 0.55, -h * 0.05, w * 0.85, h * 0.45),
-      Paint()
-        ..color = color
-        ..style = .stroke
-        ..strokeCap = .round
-        ..strokeWidth = width,
-    );
+    final line = wavy
+        ? (Path()
+            ..moveTo(w * 0.15, h * 0.55)
+            ..cubicTo(
+              w * 0.35,
+              h * 1.05,
+              w * 0.55,
+              -h * 0.05,
+              w * 0.85,
+              h * 0.45,
+            ))
+        : (Path()
+            ..moveTo(width / 2, h / 2)
+            ..lineTo(w - width / 2, h / 2));
+    final paint = Paint()..color = color;
+
+    if (style == .solid) {
+      canvas.drawPath(
+        line,
+        paint
+          ..style = .stroke
+          ..strokeCap = .round
+          ..strokeWidth = width,
+      );
+      return;
+    }
+
+    final metric = line.computeMetrics().first;
+    final points = [
+      for (var i = 0; i <= 60; i++)
+        metric.getTangentForOffset(metric.length * i / 60)!.position,
+    ];
+    // the icon is too small for dashes of the real length
+    final scale = wavy ? 1.0 : 0.4;
+    final dashes = Path();
+    for (final dash in gnDashes(
+      [for (final point in points) point / scale],
+      width / scale,
+      style,
+    )) {
+      dashes.addPolygon([for (final point in dash) point * scale], true);
+    }
+    canvas.drawPath(dashes, paint);
   }
 
   @override
   bool shouldRepaint(_PreviewPainter oldDelegate) =>
-      color != oldDelegate.color || width != oldDelegate.width;
+      color != oldDelegate.color ||
+      width != oldDelegate.width ||
+      style != oldDelegate.style;
 }
 
 /// Black ink on a dark panel, or white on a light one, would be invisible.

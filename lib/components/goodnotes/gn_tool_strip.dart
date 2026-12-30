@@ -6,6 +6,7 @@ import 'package:saber/components/goodnotes/gn_color_popup.dart';
 import 'package:saber/components/goodnotes/gn_pen_popup.dart';
 import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/components/toolbar/toolbar.dart';
+import 'package:saber/data/goodnotes/line_style.dart';
 import 'package:saber/data/goodnotes/pen_sizes.dart';
 import 'package:saber/data/goodnotes/selection_ops.dart';
 import 'package:saber/data/goodnotes/shape_tool.dart';
@@ -209,6 +210,7 @@ class _GnToolStripState extends State<GnToolStrip> {
             ),
           ),
         ),
+      if (!highlighter) _lineStyleButton(pen),
       _divider,
       for (final (index, color) in colors.indexed)
         _ColorDot(
@@ -221,6 +223,39 @@ class _GnToolStripState extends State<GnToolStrip> {
               : actions.setColor(color),
         ),
     ];
+  }
+
+  /// Whole, dashed or dotted.
+  Widget _lineStyleButton(Pen pen) {
+    final current = GnPenSizes.lineStyle(pen);
+    return PopupMenuButton<GnLineStyle>(
+      key: const Key('gn-line-style'),
+      tooltip: 'Tipo de línea: ${current.label}',
+      initialValue: current,
+      onSelected: (style) =>
+          _changed(() => GnPenSizes.setLineStyle(pen, style)),
+      itemBuilder: (context) => [
+        for (final style in GnLineStyle.values)
+          PopupMenuItem(
+            key: Key('gn-line-${style.name}'),
+            value: style,
+            child: Row(
+              spacing: 12,
+              children: [GnLineIcon(style), Text(style.label)],
+            ),
+          ),
+      ],
+      child: Padding(
+        padding: const .symmetric(horizontal: 6, vertical: 12),
+        child: Row(
+          mainAxisSize: .min,
+          children: [
+            GnLineIcon(current),
+            const Icon(Symbols.keyboard_arrow_down_rounded, size: 16),
+          ],
+        ),
+      ),
+    );
   }
 
   /// Drawn in the color of the button, like the other icons.

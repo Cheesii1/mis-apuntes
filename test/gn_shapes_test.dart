@@ -5,10 +5,14 @@ import 'package:saber/components/canvas/_circle_stroke.dart';
 import 'package:saber/components/canvas/_rectangle_stroke.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/data/editor/page.dart';
+import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/goodnotes/shape_tool.dart';
 import 'package:saber/data/goodnotes/shapes.dart';
 
 void main() {
+  // the pens read the saved kind of line
+  setUpAll(FlavorConfig.setup);
+
   Rect boundsOf(List<Offset> points) => points
       .skip(1)
       .fold(

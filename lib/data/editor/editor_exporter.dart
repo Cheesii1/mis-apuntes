@@ -103,7 +103,7 @@ abstract class EditorExporter {
 
                     /// Whether we need to fill the shape, or draw its stroke
                     final bool shouldFillShape;
-                    if (stroke is CircleStroke) {
+                    if (stroke is CircleStroke && stroke.lineStyle == .solid) {
                       shouldFillShape = false;
                       pdfGraphics.drawEllipse(
                         stroke.center.dx,
@@ -112,7 +112,8 @@ abstract class EditorExporter {
                         stroke.radius,
                         clockwise: false,
                       );
-                    } else if (stroke is RectangleStroke) {
+                    } else if (stroke is RectangleStroke &&
+                        stroke.lineStyle == .solid) {
                       shouldFillShape = false;
                       final strokeSize = stroke.options.size;
                       pdfGraphics.drawRRect(

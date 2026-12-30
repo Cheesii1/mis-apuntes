@@ -135,20 +135,23 @@ class GnDrawAndHold {
     final from = points.first, to = points.last;
     final gap = (to - from).distance;
 
-    Stroke polyline(List<Offset> through) => Stroke(
-      color: stroke.color,
-      pressureEnabled: false,
-      options: stroke.options.copyWith(
-        thinning: 0,
-        smoothing: 0,
-        streamline: 0,
-        simulatePressure: false,
-        isComplete: true,
-      ),
-      pageIndex: stroke.pageIndex,
-      page: stroke.page,
-      toolId: stroke.toolId,
-    )..addPoints(through);
+    Stroke polyline(List<Offset> through) =>
+        Stroke(
+            color: stroke.color,
+            pressureEnabled: false,
+            options: stroke.options.copyWith(
+              thinning: 0,
+              smoothing: 0,
+              streamline: 0,
+              simulatePressure: false,
+              isComplete: true,
+            ),
+            pageIndex: stroke.pageIndex,
+            page: stroke.page,
+            toolId: stroke.toolId,
+          )
+          ..lineStyle = stroke.lineStyle
+          ..addPoints(through);
 
     // open: only a straight line
     if (gap > length * 0.2) {
@@ -183,7 +186,7 @@ class GnDrawAndHold {
             page: stroke.page,
             toolId: stroke.toolId,
             rect: box,
-          ),
+          )..lineStyle = stroke.lineStyle,
           shapeOutline(.square, box.topLeft, box.bottomRight),
           null,
         );
@@ -193,7 +196,7 @@ class GnDrawAndHold {
         final round = (box.width - box.height).abs() < box.longestSide * 0.15;
         return (
           round
-              ? CircleStroke(
+              ? (CircleStroke(
                   color: stroke.color,
                   pressureEnabled: false,
                   options: stroke.options.copyWith(),
@@ -202,7 +205,7 @@ class GnDrawAndHold {
                   toolId: stroke.toolId,
                   center: box.center,
                   radius: (box.width + box.height) / 4,
-                )
+                )..lineStyle = stroke.lineStyle)
               : polyline(outline),
           outline,
           null,

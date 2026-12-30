@@ -149,9 +149,9 @@ class CanvasPainter extends CustomPainter {
         ..style = .stroke
         ..strokeWidth = stroke.options.size;
 
-      if (stroke is CircleStroke) {
+      if (stroke is CircleStroke && stroke.lineStyle == .solid) {
         canvas.drawCircle(stroke.center, stroke.radius, shapePaint);
-      } else if (stroke is RectangleStroke) {
+      } else if (stroke is RectangleStroke && stroke.lineStyle == .solid) {
         final strokeSize = stroke.options.size;
         canvas.drawRRect(
           RRect.fromRectAndRadius(stroke.rect, Radius.circular(strokeSize / 4)),

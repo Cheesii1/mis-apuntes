@@ -38,7 +38,7 @@ Rect? gnContentBounds(List<Stroke> strokes, List<EditorImage> images) {
         center: center,
         radius: radius + margin,
       ),
-      _ => stroke.highQualityPath.getBounds(),
+      _ => stroke.inkBounds,
     });
   }
   for (final image in images) {
@@ -87,9 +87,10 @@ Future<Uint8List?> gnRenderSelection(
       ..style = .stroke
       ..strokeWidth = stroke.options.size;
     switch (stroke) {
-      case CircleStroke(:final center, :final radius):
+      case CircleStroke(:final center, :final radius)
+          when stroke.lineStyle == .solid:
         canvas.drawCircle(center, radius, outline);
-      case RectangleStroke(:final rect):
+      case RectangleStroke(:final rect) when stroke.lineStyle == .solid:
         canvas.drawRRect(
           RRect.fromRectAndRadius(
             rect,

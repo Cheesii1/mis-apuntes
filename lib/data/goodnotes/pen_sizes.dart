@@ -1,3 +1,4 @@
+import 'package:saber/data/goodnotes/line_style.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/highlighter.dart';
 import 'package:saber/data/tools/pen.dart';
@@ -45,6 +46,13 @@ abstract class GnPenSizes {
     _write('${pen.toolId.name}/$index', '$size');
     pen.saveSettings();
   }
+
+  /// The kind of line of this pen. The highlighter is always whole.
+  static GnLineStyle lineStyle(Pen pen) =>
+      pen is Highlighter ? .solid : .parse(_read('${pen.toolId.name}/line'));
+
+  static void setLineStyle(Pen pen, GnLineStyle style) =>
+      _write('${pen.toolId.name}/line', style.name);
 
   static String? _read(String key) {
     for (final entry in stows.gnPenSizes.value) {

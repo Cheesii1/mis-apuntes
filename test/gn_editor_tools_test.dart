@@ -9,6 +9,7 @@ import 'package:saber/components/toolbar/size_picker.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
+import 'package:saber/data/goodnotes/line_style.dart';
 import 'package:saber/data/goodnotes/pen_sizes.dart';
 import 'package:saber/data/goodnotes/selection_ops.dart';
 import 'package:saber/data/goodnotes/sticker_store.dart';
@@ -134,6 +135,33 @@ void main() {
     await draw(tester, state, rectangle);
 
     expect(pageOf(state).strokes.single, isNot(isA<RectangleStroke>()));
+  });
+
+  testGoldens('the chosen kind of line is used for lines and figures', (
+    tester,
+  ) async {
+    final state = await openEditor(tester);
+
+    await tapKey(tester, 'gn-line-style');
+    await tapKey(tester, 'gn-line-dashed');
+    await draw(tester, state, rectangle);
+
+    final figure = pageOf(state).strokes.single;
+    expect(figure, isA<RectangleStroke>());
+    expect(figure.lineStyle, GnLineStyle.dashed);
+    expect(figure.highQualityPath.computeMetrics().length, greaterThan(10));
+
+    // the popup of the pen shows it and can change it
+    await tester.tap(find.byKey(const Key('gn-pen-ballpoint')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Punteada'));
+    await tester.pumpAndSettle();
+    expect(
+      GnPenSizes.lineStyle(state.currentTool as Pen),
+      GnLineStyle.dotted,
+    );
+    // the other pens keep their own
+    expect(GnPenSizes.lineStyle(Pen.fountainPen()), GnLineStyle.solid);
   });
 
   testGoldens('the arrow of the selected color changes that dot', (

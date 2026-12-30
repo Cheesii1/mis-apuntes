@@ -65,7 +65,7 @@ class CircleStroke extends Stroke {
       toolId: .parsePenType(json['ty'], fallback: .shapePen),
       center: Offset(json['cx'] ?? 0, json['cy'] ?? 0),
       radius: json['r'] ?? 0,
-    );
+    )..lineStyle = .parse(json['ls']);
   }
   @override
   Map<String, dynamic> toJson() {
@@ -77,6 +77,7 @@ class CircleStroke extends Stroke {
       'r': radius,
       'pe': pressureEnabled,
       'c': color.toARGB32(),
+      if (lineStyle != .solid) 'ls': lineStyle.name,
     }..addAll(options.toJson());
   }
 
@@ -90,7 +91,15 @@ class CircleStroke extends Stroke {
     toolId: toolId,
     center: origin + (center - origin) * factor,
     radius: radius * factor,
-  );
+  )..lineStyle = lineStyle;
+
+  @override
+  List<Offset> get dashLine => [
+    for (var i = 0; i <= 128; i++)
+      center + Offset.fromDirection(i / 128 * 2 * pi, radius),
+  ];
+  @override
+  bool get isLoop => true;
 
   @override
   bool get isEmpty => radius <= 0;
@@ -132,6 +141,7 @@ class CircleStroke extends Stroke {
 
   @override
   String toSvgPath() {
+    if (lineStyle != .solid) return dashedSvgPath();
     return 'M${center.dx},${center.dy} m${-radius},0 a$radius,$radius 0 1,0 ${radius * 2},0 a$radius,$radius 0 1,0 ${-radius * 2},0';
   }
 
@@ -171,5 +181,5 @@ class CircleStroke extends Stroke {
     toolId: toolId,
     center: center,
     radius: radius,
-  );
+  )..lineStyle = lineStyle;
 }

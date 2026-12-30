@@ -68,7 +68,7 @@ class RectangleStroke extends Stroke {
         json['rw'] ?? 0,
         json['rh'] ?? 0,
       ),
-    );
+    )..lineStyle = .parse(json['ls']);
   }
   @override
   Map<String, dynamic> toJson() {
@@ -81,6 +81,7 @@ class RectangleStroke extends Stroke {
       'rh': rect.height,
       'pe': pressureEnabled,
       'c': color.toARGB32(),
+      if (lineStyle != .solid) 'ls': lineStyle.name,
     }..addAll(options.toJson());
   }
 
@@ -96,7 +97,18 @@ class RectangleStroke extends Stroke {
       origin + (rect.topLeft - origin) * factor,
       origin + (rect.bottomRight - origin) * factor,
     ),
-  );
+  )..lineStyle = lineStyle;
+
+  @override
+  List<Offset> get dashLine => [
+    rect.topLeft,
+    rect.topRight,
+    rect.bottomRight,
+    rect.bottomLeft,
+    rect.topLeft,
+  ];
+  @override
+  bool get isLoop => true;
 
   @override
   bool get isEmpty => rect.isEmpty;
@@ -148,6 +160,7 @@ class RectangleStroke extends Stroke {
 
   @override
   String toSvgPath() {
+    if (lineStyle != .solid) return dashedSvgPath();
     return 'M${rect.left},${rect.top} '
         'L${rect.right},${rect.top} '
         'L${rect.right},${rect.bottom} '
@@ -190,5 +203,5 @@ class RectangleStroke extends Stroke {
     page: page,
     toolId: toolId,
     rect: rect,
-  );
+  )..lineStyle = lineStyle;
 }

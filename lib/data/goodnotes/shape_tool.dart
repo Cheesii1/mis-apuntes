@@ -87,7 +87,7 @@ class GnShapeTool extends Pen {
         page: stroke.page,
         toolId: toolId,
         rect: box,
-      ),
+      )..lineStyle = stroke.lineStyle,
       .circle when roundish => CircleStroke(
         color: color,
         pressureEnabled: false,
@@ -97,7 +97,7 @@ class GnShapeTool extends Pen {
         toolId: toolId,
         center: box.center,
         radius: (box.width + box.height) / 4,
-      ),
+      )..lineStyle = stroke.lineStyle,
       _ => stroke,
     };
   }

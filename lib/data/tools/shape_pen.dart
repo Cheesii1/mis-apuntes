@@ -90,7 +90,7 @@ class ShapePen extends Pen {
           page: rawStroke.page,
           toolId: toolId,
           rect: rect,
-        );
+        )..lineStyle = rawStroke.lineStyle;
       case DefaultUnistrokeNames.circle:
         final (center, radius) = detectedShape.convertToCircle();
         log.info('Detected circle: c=$center, r=$radius');
@@ -103,19 +103,21 @@ class ShapePen extends Pen {
           toolId: toolId,
           radius: radius,
           center: center,
-        );
+        )..lineStyle = rawStroke.lineStyle;
       case DefaultUnistrokeNames.triangle:
       case DefaultUnistrokeNames.star:
         final polygon = detectedShape.convertToCanonicalPolygon();
         log.info('Detected ${detectedShape.name}');
         return Stroke(
-          color: color,
-          pressureEnabled: pressureEnabled,
-          options: rawStroke.options,
-          pageIndex: rawStroke.pageIndex,
-          page: rawStroke.page,
-          toolId: toolId,
-        )..addPoints(polygon);
+            color: color,
+            pressureEnabled: pressureEnabled,
+            options: rawStroke.options,
+            pageIndex: rawStroke.pageIndex,
+            page: rawStroke.page,
+            toolId: toolId,
+          )
+          ..lineStyle = rawStroke.lineStyle
+          ..addPoints(polygon);
     }
   }
 }
