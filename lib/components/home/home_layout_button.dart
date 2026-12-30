@@ -24,7 +24,7 @@ class const HomeLayoutButton({super.key}) extends HookWidget {
     return GnButton(
       ink: .teal,
       label: compact ? null : 'Vista',
-      width: compact ? 42 : 58,
+      width: compact ? 44 : 58,
       tooltip: t.home.layout.layout,
       onPressed: () => _openDialog(context),
       icon: homeLayout.icon,

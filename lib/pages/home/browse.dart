@@ -149,8 +149,11 @@ class _BrowsePageState extends State<BrowsePage> {
                 doesFolderExist: (folderName) =>
                     children?.directories.contains(folderName) ?? false,
               ),
+              const SizedBox(width: 4),
               const BrowseSortButton(),
+              const SizedBox(width: 8),
               const HomeLayoutButton(),
+              const SizedBox(width: 8),
               const SyncingButton(),
               const SizedBox(width: 8),
             ],

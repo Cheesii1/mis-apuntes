@@ -24,7 +24,7 @@ class const BrowseSortButton({super.key}) extends HookWidget {
     return GnButton(
       ink: .violet,
       label: compact ? null : 'Ordenar',
-      width: compact ? 42 : 58,
+      width: compact ? 44 : 58,
       tooltip: t.home.sort.sortBy,
       onPressed: () => _openDialog(context),
       icon: sortMetric.icon,

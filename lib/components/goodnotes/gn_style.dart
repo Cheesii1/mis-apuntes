@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 /// Colors and small widgets shared by the editor. Everything else comes from
@@ -15,7 +17,7 @@ enum GnInk {
   blue(Color(0xFF2456E6), Color(0xFF8AA6FF)),
   pink(Color(0xFFD12F6C), Color(0xFFFF8FB7)),
   violet(Color(0xFF6B3FE0), Color(0xFFB79CFF)),
-  orange(Color(0xFFD25309), Color(0xFFFFA562)),
+  orange(Color(0xFFC24B05), Color(0xFFFFA562)),
   green(Color(0xFF0B8050), Color(0xFF5FD39E)),
   teal(Color(0xFF087A90), Color(0xFF5CD2E3)),
   amber(Color(0xFFF2A900), Color(0xFFFFD257)),
@@ -112,7 +114,23 @@ Color gnSoftInk(ColorScheme colors, Color ink) => Color.alphaBlend(
 /// The bottom edge of a pale key, or of a [solid] one.
 Color gnLipInk(ColorScheme colors, Color ink, {bool solid = false}) => solid
     ? Color.lerp(ink, Colors.black, 0.38)!
-    : Color.alphaBlend(ink.withValues(alpha: 0.45), colors.surface);
+    : Color.alphaBlend(ink.withValues(alpha: 0.32), colors.surface);
+
+/// [ink], darkened or lightened only as far as needed to be read on [face]:
+/// 3:1 is enough for an icon, text needs 4.5:1.
+Color gnReadableInk(Color ink, Color face, {double contrast = 4.5}) {
+  final towards = face.computeLuminance() > 0.4 ? Colors.black : Colors.white;
+  var color = ink;
+  for (var t = 0.05; t <= 1 && _contrast(color, face) < contrast; t += 0.05) {
+    color = Color.lerp(ink, towards, t)!;
+  }
+  return color;
+}
+
+double _contrast(Color a, Color b) {
+  final x = a.computeLuminance(), y = b.computeLuminance();
+  return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
+}
 
 /// The look of every button: a key in one [ink], pale until it is [solid].
 ButtonStyle gnKeyStyle(
@@ -120,12 +138,14 @@ ButtonStyle gnKeyStyle(
   Color ink, {
   bool solid = false,
   double radius = 12,
-  double lip = 3,
+  double? lip,
   BorderSide side = BorderSide.none,
 }) {
   final face = solid ? ink : gnSoftInk(colors, ink);
   final edge = gnLipInk(colors, ink, solid: solid);
-  final content = solid ? gnOnInk(ink) : ink;
+  final content = solid ? gnOnInk(ink) : gnReadableInk(ink, face);
+  final symbol = solid ? content : gnReadableInk(ink, face, contrast: 3);
+  final depth = lip ?? (solid ? 3 : 2);
   final off = colors.onSurface;
   WidgetStateProperty<Color> unlessDisabled(Color normal, Color disabled) =>
       WidgetStateProperty.resolveWith(
@@ -135,7 +155,7 @@ ButtonStyle gnKeyStyle(
   return ButtonStyle(
     backgroundColor: unlessDisabled(face, off.withValues(alpha: 0.06)),
     foregroundColor: unlessDisabled(content, off.withValues(alpha: 0.32)),
-    iconColor: unlessDisabled(content, off.withValues(alpha: 0.32)),
+    iconColor: unlessDisabled(symbol, off.withValues(alpha: 0.32)),
     overlayColor: WidgetStateProperty.resolveWith((states) {
       final over = solid ? gnOnInk(ink) : ink;
       if (states.contains(WidgetState.pressed)) {
@@ -156,7 +176,7 @@ ButtonStyle gnKeyStyle(
             ? 0
             : states.contains(WidgetState.pressed)
             ? 1
-            : lip,
+            : depth,
         side: states.contains(WidgetState.focused)
             ? BorderSide(color: colors.onSurface, width: 2)
             : side,
@@ -178,7 +198,7 @@ class GnButton extends StatelessWidget {
     this.label,
     this.selected = false,
     this.mark,
-    this.width = 46,
+    this.width = 48,
   });
 
   final Widget icon;
@@ -227,21 +247,7 @@ class GnButton extends StatelessWidget {
               border: Border.all(color: colors.surface, width: 0.8),
             ),
           ),
-        if (label case final label?)
-          Text(
-            label,
-            maxLines: 1,
-            softWrap: false,
-            overflow: .visible,
-            textScaler: TextScaler.noScaling,
-            style: TextStyle(
-              color: text,
-              fontSize: 10,
-              height: 1.25,
-              fontWeight: .w700,
-              letterSpacing: -0.1,
-            ),
-          ),
+        if (label case final label?) GnKeyName(label, color: text),
       ],
     );
 
@@ -265,7 +271,35 @@ class GnButton extends StatelessWidget {
   }
 }
 
-/// A small colored key behind an icon, for rows that are tapped as a whole.
+/// The name under a key's icon. It follows the system text size up to what
+/// fits the key, and shrinks instead of running into its neighbours.
+class GnKeyName extends StatelessWidget {
+  const new(this.name, {super.key, required this.color});
+
+  final String name;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: .scaleDown,
+    child: Text(
+      name,
+      maxLines: 1,
+      softWrap: false,
+      textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+      style: TextStyle(
+        color: color,
+        fontSize: 11,
+        height: 1.2,
+        fontWeight: .w700,
+        letterSpacing: -0.2,
+      ),
+    ),
+  );
+}
+
+/// A tinted square behind an icon, for rows that are tapped as a whole. It has
+/// no bottom edge: only what can be pressed by itself is raised.
 class GnIconTile extends StatelessWidget {
   const new({
     super.key,
@@ -287,18 +321,16 @@ class GnIconTile extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      padding: const .only(bottom: 3),
       alignment: .center,
-      decoration: ShapeDecoration(
+      decoration: BoxDecoration(
         color: selected ? color : gnSoftInk(colors, color),
-        shape: GnKeyBorder(
-          lipColor: gnLipInk(colors, color, solid: selected),
-          borderRadius: const .all(.circular(10)),
-        ),
+        borderRadius: const .all(.circular(10)),
       ),
       child: IconTheme.merge(
         data: IconThemeData(
-          color: selected ? gnOnInk(color) : color,
+          color: selected
+              ? gnOnInk(color)
+              : gnReadableInk(color, gnSoftInk(colors, color), contrast: 3),
           size: size * 0.58,
           fill: 1,
           weight: 500,
@@ -340,7 +372,6 @@ class GnPill extends StatelessWidget {
       shape: GnKeyBorder(
         lipColor: gnLipInk(colors, colors.primary),
         lip: 4,
-        side: BorderSide(color: gnLipInk(colors, colors.primary)),
         borderRadius: const .all(.circular(18)),
       ),
       child: Padding(padding: const .fromLTRB(8, 6, 8, 10), child: child),
