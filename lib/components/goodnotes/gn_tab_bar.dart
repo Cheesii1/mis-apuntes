@@ -1,7 +1,7 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
-import 'package:saber/components/goodnotes/gn_style.dart';
+import 'package:saber/components/goodnotes/gn_chrome.dart';
 import 'package:saber/data/prefs.dart';
 
 /// The home button and one tab per open document, on top of the editor and of
@@ -67,9 +67,7 @@ class GnTabBar extends StatelessWidget {
                   tooltip: 'Cerrar pestaña',
                   visualDensity: .compact,
                   iconSize: 16,
-                  // too small to be a key of its own
                   style: const ButtonStyle(
-                    backgroundColor: WidgetStatePropertyAll(Colors.transparent),
                     shape: WidgetStatePropertyAll(CircleBorder()),
                   ),
                   onPressed: () => onClose(path),
@@ -84,7 +82,9 @@ class GnTabBar extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => GnBar(child: Builder(builder: _tabs));
+
+  Widget _tabs(BuildContext context) {
     final colors = ColorScheme.of(context);
     return ValueListenableBuilder(
       valueListenable: stows.gnOpenTabs,
@@ -96,22 +96,17 @@ class GnTabBar extends StatelessWidget {
             key: const Key('gn-home'),
             tooltip: 'Pantalla de inicio',
             onPressed: onHome ?? () {},
-            // solid while that is the screen you're on
-            style:
-                gnKeyStyle(
-                  colors,
-                  GnInk.blue.of(colors),
-                  solid: onHome == null,
-                  radius: 10,
-                ).copyWith(
-                  padding: const WidgetStatePropertyAll(.only(bottom: 3)),
-                  fixedSize: const WidgetStatePropertyAll(Size(44, 36)),
-                  minimumSize: const WidgetStatePropertyAll(Size(44, 36)),
-                  maximumSize: const WidgetStatePropertyAll(Size(44, 36)),
-                  tapTargetSize: .shrinkWrap,
-                  visualDensity: VisualDensity.standard,
-                ),
-            icon: const Icon(Symbols.home_rounded, size: 21, fill: 1),
+            // marked while that is the screen you're on
+            isSelected: onHome == null,
+            style: const ButtonStyle(
+              padding: WidgetStatePropertyAll(EdgeInsets.zero),
+              fixedSize: WidgetStatePropertyAll(Size(44, 36)),
+              minimumSize: WidgetStatePropertyAll(Size(44, 36)),
+              maximumSize: WidgetStatePropertyAll(Size(44, 36)),
+              tapTargetSize: .shrinkWrap,
+              visualDensity: VisualDensity.standard,
+            ),
+            icon: const Icon(Symbols.home_rounded, size: 22),
           ),
           if (currentTab != null && !paths.contains(currentPath))
             Flexible(child: _tab(colors, currentPath, closable: false)),

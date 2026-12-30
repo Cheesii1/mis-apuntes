@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:archive/archive_io.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_speed_dial/flutter_speed_dial.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/components/theming/adaptive_circular_progress_indicator.dart';
@@ -89,12 +90,9 @@ class _ExportNoteButtonState extends State<ExportNoteButton> {
         return _currentlyExporting
             ? AdaptiveCircularProgressIndicator.textStyled()
             : GnButton(
-                ink: .green,
-                label: 'Exportar',
-                width: 60,
                 tooltip: t.home.tooltips.exportNote,
                 onPressed: toggleChildren,
-                icon: const Icon(Icons.share),
+                icon: const Icon(Symbols.ios_share_rounded),
               );
       },
       children: [

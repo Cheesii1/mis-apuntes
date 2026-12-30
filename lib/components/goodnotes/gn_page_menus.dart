@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/canvas_background_preview.dart';
 import 'package:saber/components/goodnotes/gn_add_page_panel.dart';
 import 'package:saber/components/goodnotes/gn_dropdown.dart';
-import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/data/goodnotes/paper.dart';
 import 'package:sbn/canvas_background_pattern.dart';
 
@@ -113,14 +112,12 @@ class _GnAddPageMenuState extends State<GnAddPageMenu> {
       const Divider(height: 8),
       GnMenuItem(
         key: const Key('gn-add-templates'),
-        ink: .teal,
         icon: Symbols.dashboard_customize_rounded,
         label: 'Más plantillas…',
         onTap: () => _pop(.templates),
       ),
       GnMenuItem(
         key: const Key('gn-add-image'),
-        ink: .pink,
         icon: Symbols.add_photo_alternate_rounded,
         label: 'Página con una imagen',
         onTap: () => _pop(.image),
@@ -128,7 +125,6 @@ class _GnAddPageMenuState extends State<GnAddPageMenu> {
       if (widget.canImportPdf)
         GnMenuItem(
           key: const Key('gn-add-pdf'),
-          ink: .violet,
           icon: Symbols.download_rounded,
           label: 'Importar PDF',
           onTap: () => _pop(.pdf),
@@ -155,7 +151,6 @@ class const GnShareMenu({super.key, required final bool canSend})
         if (canSend) ...[
           GnMenuItem(
             key: const Key('gn-share-send'),
-            ink: .blue,
             icon: Symbols.share_rounded,
             label: 'Compartir…',
             subtitle: 'Enviar el PDF a otra app o persona',
@@ -165,7 +160,6 @@ class const GnShareMenu({super.key, required final bool canSend})
         ],
         GnMenuItem(
           key: const Key('gn-export-pdf'),
-          ink: .violet,
           icon: Symbols.picture_as_pdf_rounded,
           label: 'Exportar como PDF',
           subtitle: 'Guardar en una carpeta',
@@ -173,14 +167,12 @@ class const GnShareMenu({super.key, required final bool canSend})
         ),
         GnMenuItem(
           key: const Key('gn-export-png'),
-          ink: .pink,
           icon: Symbols.image_rounded,
           label: 'Esta página como imagen',
           onTap: () => pop(.png),
         ),
         GnMenuItem(
           key: const Key('gn-export-sba'),
-          ink: .teal,
           icon: Symbols.backup_rounded,
           label: 'Copia editable (.sba)',
           onTap: () => pop(.sba),
@@ -192,6 +184,9 @@ class const GnShareMenu({super.key, required final bool canSend})
 
 /// What the three-dots menu does with the current page.
 enum GnPageAction {
+  stickers,
+  laser,
+  fingerDrawing,
   bookmark,
   outline,
   duplicate,
@@ -219,7 +214,17 @@ class GnPageMenu extends StatelessWidget {
     required this.canDelete,
     required this.documentIsEmpty,
     this.watching,
+    this.tools = false,
+    this.fingerDrawing,
+    this.laserInUse = false,
   });
+
+  /// Whether to offer the tools that are not in the bar.
+  final bool tools;
+
+  /// Whether the finger draws, or null if that isn't offered.
+  final bool? fingerDrawing;
+  final bool laserInUse;
 
   final int pageIndex, pageCount;
   final bool bookmarked, inOutline, readOnly;
@@ -235,14 +240,12 @@ class GnPageMenu extends StatelessWidget {
       String key,
       IconData icon,
       String label, {
-      GnInk ink = .blue,
       bool enabled = true,
       bool destructive = false,
       String? trailing,
     }) => GnMenuItem(
       key: Key(key),
       icon: icon,
-      ink: ink,
       label: label,
       trailing: trailing,
       destructive: destructive,
@@ -253,7 +256,44 @@ class GnPageMenu extends StatelessWidget {
       mainAxisSize: .min,
       crossAxisAlignment: .stretch,
       children: [
-        GnMenuTitle('Página ${pageIndex + 1}'),
+        if (tools) ...[
+          const GnMenuSection('Herramientas'),
+          item(
+            .stickers,
+            'gn-tool-sticker',
+            Symbols.sticker_rounded,
+            'Pegatinas',
+            enabled: !readOnly,
+          ),
+          item(
+            .laser,
+            'gn-tool-laser',
+            Symbols.stylus_laser_pointer_rounded,
+            'Puntero láser',
+            trailing: laserInUse ? 'En uso' : null,
+          ),
+          if (fingerDrawing case final fingerDrawing?)
+            SwitchListTile(
+              key: const Key('gn-finger-drawing'),
+              dense: true,
+              secondary: const Icon(Symbols.touch_app_rounded),
+              title: const Text(
+                'Dibujar con el dedo',
+                style: TextStyle(fontSize: 15),
+              ),
+              value: fingerDrawing,
+              onChanged: readOnly
+                  ? null
+                  : (_) =>
+                        Navigator.of(context).pop(GnPageAction.fingerDrawing),
+            ),
+          const Divider(height: 8),
+        ],
+        // under the tools it is one group more, not the name of the menu
+        if (tools)
+          GnMenuSection('Página ${pageIndex + 1}')
+        else
+          GnMenuTitle('Página ${pageIndex + 1}'),
         if (!readOnly) ...[
           item(
             .bookmark,
@@ -262,28 +302,24 @@ class GnPageMenu extends StatelessWidget {
                 ? Symbols.bookmark_remove_rounded
                 : Symbols.bookmark_add_rounded,
             bookmarked ? 'Quitar de marcadores' : 'Añadir a marcadores',
-            ink: .amber,
           ),
           item(
             .outline,
             'gn-page-outline',
             Symbols.format_list_bulleted_add_rounded,
             inOutline ? 'Editar en el esquema' : 'Añadir al esquema',
-            ink: .violet,
           ),
           item(
             .duplicate,
             'gn-page-duplicate',
             Symbols.content_copy_rounded,
             'Duplicar página',
-            ink: .blue,
           ),
           item(
             .template,
             'gn-change-template',
             Symbols.dashboard_customize_rounded,
             'Cambiar plantilla',
-            ink: .teal,
           ),
           if (hasBackgroundImage)
             item(
@@ -291,7 +327,6 @@ class GnPageMenu extends StatelessWidget {
               'gn-page-background',
               Symbols.wallpaper_rounded,
               'Ajustar la imagen de fondo',
-              ink: .green,
             ),
         ],
         item(
@@ -300,7 +335,6 @@ class GnPageMenu extends StatelessWidget {
           Symbols.shortcut_rounded,
           'Ir a la página',
           trailing: '${pageIndex + 1} de $pageCount',
-          ink: .slate,
         ),
         if (!readOnly) ...[
           const Divider(height: 8),
@@ -311,7 +345,6 @@ class GnPageMenu extends StatelessWidget {
             Symbols.checklist_rounded,
             'Eliminar elementos específicos',
             enabled: hasContent,
-            ink: .orange,
           ),
           item(
             .clear,

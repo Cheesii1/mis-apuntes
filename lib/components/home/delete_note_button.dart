@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/components/theming/adaptive_alert_dialog.dart';
@@ -19,9 +20,6 @@ class DeleteNoteButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GnButton(
-      ink: .pink,
-      label: 'Borrar',
-      width: 56,
       tooltip: t.home.deleteNote,
       onPressed: () async {
         await showDialog(
@@ -32,7 +30,7 @@ class DeleteNoteButton extends StatelessWidget {
           ),
         );
       },
-      icon: const Icon(Icons.delete_forever),
+      icon: const Icon(Symbols.delete_rounded),
     );
   }
 }

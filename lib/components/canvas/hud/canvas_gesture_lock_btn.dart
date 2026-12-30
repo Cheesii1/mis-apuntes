@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:saber/components/goodnotes/gn_style.dart';
+import 'package:saber/components/goodnotes/gn_chrome.dart';
 
 class CanvasGestureLockBtn extends StatelessWidget {
   /// Either [icon] or [child] must be provided.
@@ -21,10 +21,10 @@ class CanvasGestureLockBtn extends StatelessWidget {
   final Widget? child;
 
   @override
-  Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
-    final ink = GnInk.slate.of(colorScheme);
-    final content = lock ? gnOnInk(ink) : ink;
+  Widget build(BuildContext context) => GnDark(child: Builder(builder: _key));
+
+  Widget _key(BuildContext context) {
+    final colors = ColorScheme.of(context);
     return Semantics(
       button: true,
       toggled: lock,
@@ -32,7 +32,7 @@ class CanvasGestureLockBtn extends StatelessWidget {
         message: tooltip,
         child: GestureDetector(
           onTap: () => setLock(!lock),
-          // a finger-sized area around a smaller key, to cover less paper
+          // a finger-sized area around a smaller button, to cover less paper
           behavior: .opaque,
           child: SizedBox.square(
             dimension: 48,
@@ -40,17 +40,18 @@ class CanvasGestureLockBtn extends StatelessWidget {
               child: Container(
                 width: 40,
                 height: 40,
-                padding: const .only(bottom: 3),
-                decoration: ShapeDecoration(
-                  color: lock ? ink : gnSoftInk(colorScheme, ink),
-                  shape: GnKeyBorder(
-                    lipColor: gnLipInk(colorScheme, ink, solid: lock),
-                    lip: lock ? 3 : 2,
-                    borderRadius: const .all(.circular(10)),
-                  ),
+                // turned on, it is the other way round: light with dark icon
+                decoration: BoxDecoration(
+                  color: lock ? colors.onSurface : colors.surface,
+                  border: Border.all(color: colors.outlineVariant),
+                  borderRadius: const .all(.circular(12)),
                 ),
                 child: IconTheme.merge(
-                  data: IconThemeData(color: content, size: 20, fill: 1),
+                  data: IconThemeData(
+                    color: lock ? colors.surface : colors.onSurface,
+                    size: 20,
+                    fill: 0,
+                  ),
                   child: Center(
                     child:
                         child ??

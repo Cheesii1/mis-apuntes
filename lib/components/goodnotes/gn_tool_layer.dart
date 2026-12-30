@@ -206,20 +206,13 @@ class _GnToolLayerState extends State<GnToolLayer> {
       mainAxisSize: .min,
       children: [
         GnButton(
-          ink: .slate,
-          label: 'Deshacer',
-          width: 54,
           tooltip: t.editor.toolbar.undo,
           onPressed: !actions.readOnly && actions.isUndoPossible
               ? actions.undo
               : null,
           icon: const Icon(Symbols.undo_rounded),
         ),
-        const SizedBox(width: 6),
         GnButton(
-          ink: .slate,
-          label: 'Rehacer',
-          width: 54,
           tooltip: t.editor.toolbar.redo,
           onPressed: !actions.readOnly && actions.isRedoPossible
               ? actions.redo

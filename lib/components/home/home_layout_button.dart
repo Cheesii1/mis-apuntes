@@ -20,11 +20,7 @@ class const HomeLayoutButton({super.key}) extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final homeLayout = useValueListenable(stows.homeLayout);
-    final compact = MediaQuery.sizeOf(context).width < 500;
     return GnButton(
-      ink: .teal,
-      label: compact ? null : 'Vista',
-      width: compact ? 44 : 58,
       tooltip: t.home.layout.layout,
       onPressed: () => _openDialog(context),
       icon: homeLayout.icon,
@@ -91,7 +87,7 @@ enum HomeLayout({
   static const codec = EnumCodec(values);
 
   Widget get icon => switch (this) {
-    .masonryGrid => const Icon(Symbols.browse),
-    .simpleGrid => const Icon(Icons.grid_view),
+    .masonryGrid => const Icon(Symbols.browse_rounded),
+    .simpleGrid => const Icon(Symbols.grid_view_rounded),
   };
 }

@@ -1,7 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/components/theming/adaptive_icon.dart';
 import 'package:saber/data/nextcloud/saber_syncer.dart';
 import 'package:saber/data/prefs.dart';
@@ -53,60 +53,38 @@ class const SyncingButton({super.key}) extends HookWidget {
 
     final percentage = getPercentage();
 
-    final colors = ColorScheme.of(context);
-    final compact = MediaQuery.sizeOf(context).width < 500;
-    final size = Size(compact ? 44 : 76, compact ? 48 : GnButton.height);
     final onTap = stows.loggedIn
         ? onPressed
         : (debugForceButtonActive ? () {} : null);
 
     return IconButton(
+      tooltip: 'Sincronizar',
       onPressed: onTap,
-      style: gnKeyStyle(colors, GnInk.green.of(colors)).copyWith(
-        padding: const WidgetStatePropertyAll(.only(bottom: 3)),
-        fixedSize: WidgetStatePropertyAll(size),
-        minimumSize: WidgetStatePropertyAll(size),
-        maximumSize: WidgetStatePropertyAll(size),
-        tapTargetSize: .shrinkWrap,
-        visualDensity: VisualDensity.standard,
-      ),
-      icon: Column(
-        mainAxisSize: .min,
-        children: [
-          SizedBox.square(
-            dimension: 27,
-            child: Stack(
-              alignment: .center,
-              children: [
-                Positioned.fill(
-                  child: AnimatedOpacity(
-                    opacity: (stows.loggedIn && (percentage ?? 0) < 1) ? 1 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: _AnimatedCircularProgressIndicator(
-                      duration: const Duration(milliseconds: 200),
-                      percentage: percentage,
-                    ),
-                  ),
+      icon: SizedBox.square(
+        dimension: 28,
+        child: Stack(
+          alignment: .center,
+          children: [
+            Positioned.fill(
+              child: AnimatedOpacity(
+                opacity: (stows.loggedIn && (percentage ?? 0) < 1) ? 1 : 0,
+                duration: const Duration(milliseconds: 200),
+                child: _AnimatedCircularProgressIndicator(
+                  duration: const Duration(milliseconds: 200),
+                  percentage: percentage,
                 ),
-                const Padding(
-                  padding: .all(4),
-                  child: AdaptiveIcon(
-                    icon: Icons.sync,
-                    cupertinoIcon: CupertinoIcons.arrow_2_circlepath,
-                    size: 19,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-          if (!compact)
-            GnKeyName(
-              'Sincronizar',
-              color: onTap == null
-                  ? colors.onSurface.withValues(alpha: 0.32)
-                  : colors.onSurface,
+            const Padding(
+              padding: .all(3),
+              child: AdaptiveIcon(
+                icon: Symbols.sync_rounded,
+                cupertinoIcon: CupertinoIcons.arrow_2_circlepath,
+                size: 22,
+              ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }

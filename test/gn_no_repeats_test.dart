@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:golden_screenshot/golden_screenshot.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/goodnotes/gn_top_bar.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/i18n/strings.g.dart';
@@ -30,8 +31,18 @@ void main() {
       device: GoldenScreenshotDevices.androidTablet.device,
     );
 
-    expect(find.text('Boli'), findsOneWidget);
-    expect(find.text('Escribir'), findsOneWidget);
+    // the buttons of the bar have no name written: their tooltips name them
+    final names = [
+      for (final tooltip in tester.widgetList<Tooltip>(
+        find.descendant(
+          of: find.byType(GnTopBar),
+          matching: find.byType(Tooltip),
+        ),
+      ))
+        ?tooltip.message,
+    ];
+    expect(names, contains('Escribir'));
+    expect(names.toSet().length, names.length, reason: '$names');
   });
 
   testGoldens('the settings leave to the editor what is chosen there', (

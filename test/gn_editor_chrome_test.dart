@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:golden_screenshot/golden_screenshot.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/data/tools/laser_pointer.dart';
 import 'package:saber/components/goodnotes/gn_add_page_panel.dart';
 import 'package:saber/components/goodnotes/gn_top_bar.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
@@ -45,11 +46,43 @@ void main() {
 
     expect(find.byType(GnTopBar), findsOneWidget);
     final bar = tester.getRect(find.byType(GnTopBar));
-    for (final tool in ['lasso', 'pen', 'eraser', 'text', 'image', 'laser']) {
+    for (final tool in ['lasso', 'pen', 'eraser', 'text', 'image', 'shapes']) {
       final button = find.byKey(Key('gn-tool-$tool'), skipOffstage: false);
       expect(button, findsOneWidget, reason: tool);
       expect(tester.getRect(button).bottom, lessThanOrEqualTo(bar.bottom));
     }
+  });
+
+  testGoldens('stickers, laser and finger drawing are under "more"', (
+    tester,
+  ) async {
+    final state = await openEditor(tester);
+    final finger = stows.editorFingerDrawing.value;
+    addTearDown(() => stows.editorFingerDrawing.value = finger);
+
+    Future<void> tap(String key) async {
+      await tester.ensureVisible(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.byKey(const Key('gn-tool-sticker')), findsNothing);
+    expect(find.byKey(const Key('gn-tool-laser')), findsNothing);
+
+    await tap('gn-more');
+    expect(find.byKey(const Key('gn-tool-sticker')), findsOneWidget);
+    await tap('gn-finger-drawing');
+    expect(stows.editorFingerDrawing.value, !finger);
+
+    await tap('gn-more');
+    await tap('gn-tool-laser');
+    expect(state.currentTool, isA<LaserPointer>());
+
+    // while in use it is in the bar, and tapping it goes back to writing
+    await tap('gn-tool-laser');
+    expect(state.currentTool, isA<Pen>());
+    expect(find.byKey(const Key('gn-tool-laser')), findsNothing);
   });
 
   testGoldens('the pen shows thicknesses and colors', (tester) async {
@@ -76,7 +109,7 @@ void main() {
     await tester.pump();
 
     expect(state.currentTool, isA<Eraser>());
-    expect(find.text('Estándar'), findsOneWidget);
+    expect(find.byKey(const Key('gn-eraser-mode')), findsOneWidget);
     for (var i = 0; i < 3; i++) {
       expect(find.byKey(Key('gn-eraser-size-$i')), findsOneWidget);
     }
@@ -85,7 +118,7 @@ void main() {
     await tester.tap(find.byKey(const Key('gn-tool-eraser')));
     await tester.pump();
     expect(state.currentTool, isA<Eraser>());
-    expect(find.text('Estándar'), findsNothing);
+    expect(find.byKey(const Key('gn-eraser-mode')), findsNothing);
   });
 
   Future<void> tapKey(WidgetTester tester, String key) async {

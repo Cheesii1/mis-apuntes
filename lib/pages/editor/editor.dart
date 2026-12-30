@@ -1,3 +1,5 @@
+import 'package:saber/components/goodnotes/gn_chrome.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -1861,11 +1863,13 @@ class EditorState extends State<Editor>
             selection: this,
             pageMoved: _transformationController,
             panels: gnPanels,
-            pagesPanel: (context) => GnPagesPanel(
-              actions: this,
-              pageMoved: _transformationController,
-              tab: gnPanels.pagesTab,
-              onTab: (tab) => setState(() => gnPanels.pagesTab = tab),
+            pagesPanel: (context) => GnDark(
+              child: GnPagesPanel(
+                actions: this,
+                pageMoved: _transformationController,
+                tab: gnPanels.pagesTab,
+                onTab: (tab) => setState(() => gnPanels.pagesTab = tab),
+              ),
             ),
             onClosePages: _togglePages,
             child: SafeArea(top: false, child: canvas),
@@ -1910,7 +1914,6 @@ class EditorState extends State<Editor>
                 tabs: _titleRow(),
                 onShowPages: _togglePages,
                 onAddPage: _showAddPage,
-                onStickers: _showStickers,
                 onMore: _showMenu,
                 // the bar changes height when the options row comes or goes
                 onToggleOptions: () => setState(gnPanels.toggleOptions),
@@ -2070,7 +2073,11 @@ class EditorState extends State<Editor>
   void _togglePages() => setState(gnPanels.togglePages);
 
   @override
-  void showPageMenu(BuildContext anchor, EditorPage page) async {
+  void showPageMenu(
+    BuildContext anchor,
+    EditorPage page, {
+    bool tools = false,
+  }) async {
     final index = coreInfo.pages.indexOf(page);
     if (index < 0) return;
     final action = await showGnDropdown<GnPageAction>(
@@ -2086,6 +2093,11 @@ class EditorState extends State<Editor>
         canDelete: canDeletePage(index),
         documentIsEmpty: coreInfo.isEmpty,
         watching: stows.loggedIn ? _watchServerTimer?.isActive ?? false : null,
+        tools: tools,
+        fingerDrawing: stows.hideFingerDrawingToggle.value
+            ? null
+            : stows.editorFingerDrawing.value,
+        laserInUse: currentTool is LaserPointer,
       ),
     );
     if (action == null || !mounted) return;
@@ -2146,20 +2158,22 @@ class EditorState extends State<Editor>
     final page = coreInfo.pages[pageIndex];
     return showDialog<GnPaperChoice>(
       context: context,
-      builder: (context) => Dialog(
-        alignment: .topRight,
-        insetPadding: const .fromLTRB(16, 72, 16, 16),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
-          child: GnPaperPanel(
-            adding: adding,
-            initialAt: at,
-            pattern: coreInfo.backgroundPattern,
-            color: coreInfo.backgroundColor,
-            pageSize: page.size,
-            canResize: adding || page.isEmpty,
-            lineHeight: coreInfo.lineHeight,
-            lineThickness: coreInfo.lineThickness,
+      builder: (context) => GnDark(
+        child: Dialog(
+          alignment: .topRight,
+          insetPadding: const .fromLTRB(16, 72, 16, 16),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: GnPaperPanel(
+              adding: adding,
+              initialAt: at,
+              pattern: coreInfo.backgroundPattern,
+              color: coreInfo.backgroundColor,
+              pageSize: page.size,
+              canResize: adding || page.isEmpty,
+              lineHeight: coreInfo.lineHeight,
+              lineThickness: coreInfo.lineThickness,
+            ),
           ),
         ),
       ),
@@ -2734,10 +2748,12 @@ class EditorState extends State<Editor>
     if (coreInfo.readOnly) return;
     final sticker = await showDialog<GnPickedSticker>(
       context: context,
-      builder: (context) => const Dialog(
-        alignment: .topCenter,
-        insetPadding: .fromLTRB(16, 72, 16, 16),
-        child: SizedBox(width: 440, child: GnStickerPanel()),
+      builder: (context) => const GnDark(
+        child: Dialog(
+          alignment: .topCenter,
+          insetPadding: .fromLTRB(16, 72, 16, 16),
+          child: SizedBox(width: 440, child: GnStickerPanel()),
+        ),
       ),
     );
     if (sticker == null || !mounted || coreInfo.readOnly) return;
@@ -2825,7 +2841,7 @@ class EditorState extends State<Editor>
   }
 
   void _showMenu(BuildContext anchor) =>
-      showPageMenu(anchor, coreInfo.pages[currentPageIndex]);
+      showPageMenu(anchor, coreInfo.pages[currentPageIndex], tools: true);
 
   /// Does what was chosen for [page] in a menu.
   Future<void> pageAction(EditorPage page, GnPageAction action) async {
@@ -2833,6 +2849,19 @@ class EditorState extends State<Editor>
     if (index < 0) return;
 
     switch (action) {
+      case .stickers:
+        _showStickers();
+      case .laser:
+        final actions = _actions!;
+        if (actions.textEditing) actions.toggleTextEditing();
+        actions.setTool(
+          currentTool is LaserPointer
+              ? Pen.currentPen
+              : LaserPointer.currentLaserPointer,
+        );
+      case .fingerDrawing:
+        _actions!.toggleFingerDrawing();
+        setState(() {});
       case .bookmark:
         toggleBookmark(page);
       case .outline:
@@ -2942,7 +2971,8 @@ class EditorState extends State<Editor>
     constraints: const BoxConstraints(maxWidth: 500),
     builder: (context) => GnBackgroundSheet(
       invert:
-          stows.editorAutoInvert.value && Theme.brightnessOf(context) == .dark,
+          stows.editorAutoInvert.value &&
+          GnPaperBrightness.of(context) == .dark,
       coreInfo: coreInfo,
       page: page,
       onChanged: () => setState(_marksChanged),

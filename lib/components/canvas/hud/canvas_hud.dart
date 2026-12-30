@@ -63,7 +63,9 @@ class CanvasHud extends HookWidget {
               child: CanvasGestureLockBtn(
                 lock: zoomLock,
                 setLock: setZoomLock,
-                icon: zoomLock ? Icons.lock : Icons.lock_open,
+                icon: zoomLock
+                    ? Symbols.lock_rounded
+                    : Symbols.lock_open_rounded,
                 tooltip: zoomLock
                     ? t.editor.hud.unlockZoom
                     : t.editor.hud.lockZoom,
@@ -75,7 +77,9 @@ class CanvasHud extends HookWidget {
               child: CanvasGestureLockBtn(
                 lock: singleFingerPanLock,
                 setLock: setSingleFingerPanLock,
-                icon: singleFingerPanLock ? Icons.pinch : Icons.swipe_up,
+                icon: singleFingerPanLock
+                    ? Symbols.pinch_rounded
+                    : Symbols.swipe_up_rounded,
                 tooltip: singleFingerPanLock
                     ? t.editor.hud.unlockSingleFingerPan
                     : t.editor.hud.lockSingleFingerPan,
@@ -93,7 +97,7 @@ class CanvasHud extends HookWidget {
                 child: AnimatedRotation(
                   duration: const Duration(milliseconds: 200),
                   turns: axisAlignedPanLock ? 0 : 1 / 8,
-                  child: const Icon(Symbols.drag_pan),
+                  child: const Icon(Symbols.drag_pan_rounded),
                 ),
               ),
             ),

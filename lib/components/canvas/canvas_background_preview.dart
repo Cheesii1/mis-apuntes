@@ -1,3 +1,4 @@
+import 'package:saber/components/goodnotes/gn_chrome.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/_canvas_background_painter.dart';
 import 'package:saber/components/canvas/canvas_image.dart';
@@ -46,7 +47,7 @@ class CanvasBackgroundPreview extends StatelessWidget {
         backgroundImage == null;
     final invertColorScheme =
         !stows.editorAutoInvert.value &&
-        colorScheme.brightness == .dark &&
+        GnPaperBrightness.of(context) == .dark &&
         !darkPaper;
 
     final Color backgroundPrimaryColor = colorScheme.primary.withInversion(

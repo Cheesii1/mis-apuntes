@@ -52,6 +52,9 @@ void main() {
     addTearDown(state.cancelAutosaveAndMarkSaved);
     await tester.pump();
 
+    // stickers live in the "more" menu
+    await tester.tap(find.byKey(const Key('gn-more')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('gn-tool-sticker')));
     for (var i = 0; i < 3; i++) {
       await tester.runAsync(

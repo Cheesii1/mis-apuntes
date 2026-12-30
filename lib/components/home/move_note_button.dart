@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/components/home/grid_folders.dart';
@@ -20,9 +21,6 @@ class MoveNoteButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GnButton(
-      ink: .orange,
-      label: 'Mover',
-      width: 56,
       tooltip: t.home.moveNote.moveNote,
       onPressed: () {
         showDialog(
@@ -35,7 +33,7 @@ class MoveNoteButton extends StatelessWidget {
           },
         );
       },
-      icon: const Icon(Icons.drive_file_move),
+      icon: const Icon(Symbols.drive_file_move_rounded),
     );
   }
 }

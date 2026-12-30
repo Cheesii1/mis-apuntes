@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/goodnotes/gn_dropdown.dart';
 import 'package:saber/components/goodnotes/gn_color_popup.dart';
+import 'package:saber/components/goodnotes/gn_pen_icon.dart';
 import 'package:saber/components/goodnotes/gn_pen_popup.dart';
 import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/components/toolbar/toolbar.dart';
@@ -21,14 +22,6 @@ import 'package:saber/data/tools/select.dart';
 import 'package:saber/data/tools/shape_pen.dart';
 import 'package:saber/i18n/strings.g.dart';
 import 'package:stow/stow.dart';
-
-/// The icon of each kind of pen, the same everywhere in the editor.
-IconData gnPenIcon(Pen pen) => switch (pen) {
-  Highlighter() => Symbols.stylus_highlighter_rounded,
-  Pencil() => Symbols.stylus_pencil_rounded,
-  _ when pen.icon == Pen.ballpointPenIcon => Symbols.stylus_pen_rounded,
-  _ => Symbols.stylus_fountain_pen_rounded,
-};
 
 /// The options of the selected tool: next to the tools, or in a row of their
 /// own when the screen is too narrow for both.
@@ -82,66 +75,53 @@ class _GnToolStripState extends State<GnToolStrip> {
 
   ColorScheme get _colors => ColorScheme.of(context);
 
-  /// A key in the ink of the tool, like the tools.
+  /// The kind of pen or shape in use is filled with the app's color. Sizes
+  /// are only shaded, with [soft].
   ButtonStyle _style(
     bool selected, {
-    GnInk ink = GnInk.blue,
-    Size size = const Size(42, 48),
-  }) => gnKeyStyle(_colors, ink.of(_colors), solid: selected, radius: 10)
-      .copyWith(
-        padding: const WidgetStatePropertyAll(.only(bottom: 3)),
-        minimumSize: WidgetStatePropertyAll(size),
-        fixedSize: WidgetStatePropertyAll(size),
-        maximumSize: WidgetStatePropertyAll(size),
-        tapTargetSize: .shrinkWrap,
-        visualDensity: VisualDensity.standard,
-      );
+    bool soft = false,
+    Size size = const Size(40, 40),
+  }) => ButtonStyle(
+    padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+    minimumSize: WidgetStatePropertyAll(size),
+    fixedSize: WidgetStatePropertyAll(size),
+    maximumSize: WidgetStatePropertyAll(size),
+    tapTargetSize: .shrinkWrap,
+    visualDensity: VisualDensity.standard,
+    backgroundColor: soft && selected
+        ? WidgetStatePropertyAll(_colors.surfaceContainerHighest)
+        : null,
+    foregroundColor: soft ? WidgetStatePropertyAll(_colors.onSurface) : null,
+    iconColor: soft ? WidgetStatePropertyAll(_colors.onSurface) : null,
+  );
 
   Widget _penType({
-    required String name,
-    required String label,
+    required GnPenKind kind,
     required String tooltip,
-    required IconData icon,
     required bool selected,
     required Pen Function() pen,
   }) => IconButton(
-    key: Key('gn-pen-$name'),
+    key: Key('gn-pen-${kind.name}'),
     tooltip: tooltip,
     isSelected: selected,
     onPressed: () => selected ? _openPenSettings() : actions.setTool(pen()),
-    icon: _named(
-      label,
-      Icon(icon, size: 20, fill: 1),
-      selected ? gnOnInk(_ink(name).of(_colors)) : _colors.onSurface,
-    ),
-    style: _style(selected, ink: _ink(name), size: const Size(48, 48)),
+    icon: GnPenIcon(kind, size: 26),
+    style: _style(selected),
   );
 
-  static GnInk _ink(String pen) =>
-      pen == 'highlighter' ? GnInk.amber : GnInk.blue;
-
-  /// An icon with its name under it.
-  Widget _named(String label, Widget icon, Color color) => Column(
-    mainAxisSize: .min,
-    children: [
-      icon,
-      GnKeyName(label, color: color),
-    ],
-  );
-
-  /// The face of a button that opens a menu.
-  Widget _chip(GnInk ink, Widget child) => Container(
-    height: 42,
-    margin: const .symmetric(horizontal: 3),
-    padding: const .fromLTRB(10, 0, 6, 3),
-    decoration: ShapeDecoration(
-      color: gnSoftInk(_colors, ink.of(_colors)),
-      shape: GnKeyBorder(
-        lipColor: gnLipInk(_colors, ink.of(_colors)),
-        borderRadius: const .all(.circular(10)),
+  /// The face of a button that opens a menu: its icon and a small arrow.
+  Widget _menuFace(Widget child) => SizedBox(
+    height: 40,
+    child: Padding(
+      padding: const .symmetric(horizontal: 6),
+      child: Row(
+        mainAxisSize: .min,
+        children: [
+          child,
+          const Icon(Symbols.keyboard_arrow_down_rounded, size: 16),
+        ],
       ),
     ),
-    child: child,
   );
 
   Future<void> _openPenSettings() async {
@@ -204,34 +184,26 @@ class _GnToolStripState extends State<GnToolStrip> {
         ..._shapeButtons(pen)
       else ...[
         _penType(
-          name: 'fountain',
-          label: 'Pluma',
+          kind: .fountain,
           tooltip: t.editor.pens.fountainPen,
-          icon: Symbols.stylus_fountain_pen_rounded,
           selected: pen.icon == Pen.fountainPenIcon,
           pen: Pen.fountainPen,
         ),
         _penType(
-          name: 'ballpoint',
-          label: 'Boli',
+          kind: .ballpoint,
           tooltip: t.editor.pens.ballpointPen,
-          icon: Symbols.stylus_pen_rounded,
           selected: pen.icon == Pen.ballpointPenIcon,
           pen: Pen.ballpointPen,
         ),
         _penType(
-          name: 'pencil',
-          label: 'Lápiz',
+          kind: .pencil,
           tooltip: t.editor.pens.pencil,
-          icon: Symbols.stylus_pencil_rounded,
           selected: pen is Pencil,
           pen: () => Pencil.currentPencil,
         ),
         _penType(
-          name: 'highlighter',
-          label: 'Fluor',
+          kind: .highlighter,
           tooltip: t.editor.pens.highlighter,
-          icon: Symbols.stylus_highlighter_rounded,
           selected: highlighter,
           pen: () => Highlighter.currentHighlighter,
         ),
@@ -243,14 +215,12 @@ class _GnToolStripState extends State<GnToolStrip> {
           tooltip: '${t.editor.penOptions.size} ${size.round()}',
           isSelected: index == sizeInUse,
           onPressed: () => _pickSize(pen, index),
-          style: _style(index == sizeInUse, ink: .slate),
+          style: _style(index == sizeInUse, soft: true),
           icon: Container(
             width: 20,
             height: 2.0 + index * 2.5,
             decoration: BoxDecoration(
-              color: index == sizeInUse
-                  ? gnOnInk(GnInk.slate.of(_colors))
-                  : _colors.onSurface,
+              color: _colors.onSurface,
               borderRadius: const .all(.circular(4)),
             ),
           ),
@@ -290,16 +260,7 @@ class _GnToolStripState extends State<GnToolStrip> {
             ),
           ),
       ],
-      child: _chip(
-        GnInk.slate,
-        Row(
-          mainAxisSize: .min,
-          children: [
-            GnLineIcon(current),
-            const Icon(Symbols.keyboard_arrow_down_rounded, size: 16),
-          ],
-        ),
-      ),
+      child: _menuFace(GnLineIcon(current)),
     );
   }
 
@@ -338,7 +299,7 @@ class _GnToolStripState extends State<GnToolStrip> {
       isSelected: selected,
       onPressed: () => _changed(() => actions.setTool(tool())),
       icon: icon,
-      style: _style(selected, ink: .orange, size: const Size(40, 48)),
+      style: _style(selected),
     );
 
     return [
@@ -368,7 +329,7 @@ class _GnToolStripState extends State<GnToolStrip> {
     return [
       PopupMenuButton<bool>(
         key: const Key('gn-eraser-mode'),
-        tooltip: t.editor.toolbar.toggleEraser,
+        tooltip: partial ? 'Borrador estándar' : 'Borrador de trazos',
         initialValue: partial,
         onSelected: (value) =>
             _changed(() => stows.eraserPartial.value = value),
@@ -376,17 +337,10 @@ class _GnToolStripState extends State<GnToolStrip> {
           PopupMenuItem(value: true, child: Text('Borrador estándar')),
           PopupMenuItem(value: false, child: Text('Borrador de trazos')),
         ],
-        child: _chip(
-          GnInk.pink,
-          Row(
-            mainAxisSize: .min,
-            children: [
-              Text(
-                partial ? 'Estándar' : 'De trazos',
-                style: const TextStyle(fontWeight: .w700),
-              ),
-              const Icon(Symbols.keyboard_arrow_down_rounded, size: 18),
-            ],
+        child: _menuFace(
+          Icon(
+            partial ? Symbols.ink_eraser_rounded : Symbols.gesture_rounded,
+            size: 22,
           ),
         ),
       ),
@@ -397,25 +351,13 @@ class _GnToolStripState extends State<GnToolStrip> {
           tooltip: '${t.editor.penOptions.size} $size',
           isSelected: stows.eraserSize.value == size,
           onPressed: () => _changed(() => stows.eraserSize.value = size),
-          style: _style(
-            stows.eraserSize.value == size,
-            ink: .pink,
-            size: const Size(44, 46),
-          ),
+          style: _style(stows.eraserSize.value == size, soft: true),
           icon: Container(
-            width: 14.0 + index * 7,
-            height: 14.0 + index * 7,
+            width: 12.0 + index * 6,
+            height: 12.0 + index * 6,
             decoration: BoxDecoration(
               shape: .circle,
-              color: stows.eraserSize.value == size
-                  ? Colors.white.withValues(alpha: 0.35)
-                  : Colors.transparent,
-              border: Border.all(
-                color: stows.eraserSize.value == size
-                    ? gnOnInk(GnInk.pink.of(_colors))
-                    : GnInk.pink.of(_colors),
-                width: 1.8,
-              ),
+              border: Border.all(color: _colors.onSurface, width: 1.6),
             ),
           ),
         ),
@@ -428,35 +370,27 @@ class _GnToolStripState extends State<GnToolStrip> {
     final rect = stows.gnLassoRect.value;
     Widget type({
       required String name,
-      required String label,
+      required String tooltip,
       required IconData icon,
       required bool value,
-    }) => TextButton.icon(
+    }) => IconButton(
       key: Key('gn-lasso-$name'),
+      tooltip: tooltip,
+      isSelected: rect == value,
       onPressed: () => _changed(() => stows.gnLassoRect.value = value),
-      icon: Icon(icon, size: 18, fill: 1),
-      label: Text(label),
-      style:
-          gnKeyStyle(
-            _colors,
-            GnInk.violet.of(_colors),
-            solid: rect == value,
-            radius: 10,
-          ).copyWith(
-            minimumSize: const WidgetStatePropertyAll(Size(0, 42)),
-            padding: const WidgetStatePropertyAll(.fromLTRB(12, 0, 14, 3)),
-          ),
+      icon: Icon(icon),
+      style: _style(rect == value),
     );
     return [
       type(
         name: 'freehand',
-        label: 'Mano alzada',
+        tooltip: 'Lazo a mano alzada',
         icon: Symbols.gesture_rounded,
         value: false,
       ),
       type(
         name: 'rect',
-        label: 'Rectangular',
+        tooltip: 'Lazo rectangular',
         icon: Symbols.crop_square_rounded,
         value: true,
       ),
@@ -467,8 +401,8 @@ class _GnToolStripState extends State<GnToolStrip> {
           key: const Key('gn-lasso-paste'),
           tooltip: 'Pegar',
           onPressed: widget.onPaste,
-          style: _style(false, ink: .violet),
-          icon: const Icon(Symbols.content_paste_rounded, fill: 1),
+          style: _style(false),
+          icon: const Icon(Symbols.content_paste_rounded),
         ),
     ];
   }
@@ -483,42 +417,28 @@ class _GnToolStripState extends State<GnToolStrip> {
 
     Widget way({
       required String name,
-      required String label,
       required String tooltip,
       required IconData icon,
       required bool value,
-    }) => Tooltip(
-      message: tooltip,
-      child: TextButton.icon(
-        key: Key('gn-text-$name'),
-        onPressed: () => pick(() => stows.gnTextLines.value = value),
-        icon: Icon(icon, size: 18),
-        label: Text(label),
-        style:
-            gnKeyStyle(
-              _colors,
-              GnInk.blue.of(_colors),
-              solid: lines == value,
-              radius: 10,
-            ).copyWith(
-              minimumSize: const WidgetStatePropertyAll(Size(0, 42)),
-              padding: const WidgetStatePropertyAll(.fromLTRB(12, 0, 14, 3)),
-            ),
-      ),
+    }) => IconButton(
+      key: Key('gn-text-$name'),
+      tooltip: tooltip,
+      isSelected: lines == value,
+      onPressed: () => pick(() => stows.gnTextLines.value = value),
+      icon: Icon(icon),
+      style: _style(lines == value),
     );
 
     return [
       way(
         name: 'box',
-        label: 'Recuadro',
-        tooltip: 'Toca la página donde quieras escribir',
+        tooltip: 'Recuadro: toca la página donde quieras escribir',
         icon: Symbols.select_all_rounded,
         value: false,
       ),
       way(
         name: 'lines',
-        label: 'Renglones',
-        tooltip: 'Escribir en toda la página, como en un documento',
+        tooltip: 'Renglones: escribir en toda la página',
         icon: Symbols.notes_rounded,
         value: true,
       ),
@@ -534,20 +454,14 @@ class _GnToolStripState extends State<GnToolStrip> {
             tooltip: 'Letra ${name.toLowerCase()}',
             isSelected: stows.gnTextSize.value == index,
             onPressed: () => pick(() => stows.gnTextSize.value = index),
-            style: _style(
-              stows.gnTextSize.value == index,
-              ink: .blue,
-              size: const Size(44, 46),
-            ),
+            style: _style(stows.gnTextSize.value == index, soft: true),
             icon: Text(
               'A',
               textScaler: TextScaler.noScaling,
               style: TextStyle(
                 fontSize: 13.0 + index * 5,
-                fontWeight: .w700,
-                color: stows.gnTextSize.value == index
-                    ? gnOnInk(GnInk.blue.of(_colors))
-                    : _colors.onSurface,
+                fontWeight: .w500,
+                color: _colors.onSurface,
               ),
             ),
           ),
@@ -568,8 +482,12 @@ class _GnToolStripState extends State<GnToolStrip> {
     final kinds = _lassoKinds;
     final on = kinds.where((kind) => kind.stow.value).length;
     return Builder(
-      builder: (anchor) => TextButton.icon(
+      builder: (anchor) => IconButton(
         key: const Key('gn-lasso-include'),
+        tooltip: on == kinds.length
+            ? 'El lazo coge todo'
+            : 'El lazo coge $on de ${kinds.length}',
+        style: _style(false),
         onPressed: () => showGnDropdown<void>(
           anchor,
           width: 300,
@@ -581,11 +499,7 @@ class _GnToolStripState extends State<GnToolStrip> {
                 for (final kind in _lassoKinds)
                   SwitchListTile(
                     key: Key('gn-lasso-kind-${kind.name}'),
-                    secondary: GnIconTile(
-                      ink: kind.ink,
-                      size: 34,
-                      child: Icon(kind.icon),
-                    ),
+                    secondary: Icon(kind.icon),
                     title: Text(kind.label),
                     value: kind.stow.value,
                     onChanged: (value) {
@@ -597,20 +511,13 @@ class _GnToolStripState extends State<GnToolStrip> {
             ),
           ),
         ),
-        icon: const Icon(Symbols.filter_list_rounded, size: 18),
-        label: Text(
-          on == kinds.length ? 'Coge todo' : 'Coge $on de ${kinds.length}',
+        // a dot while something is left out
+        icon: Badge(
+          isLabelVisible: on != kinds.length,
+          smallSize: 7,
+          backgroundColor: _colors.onSurface,
+          child: const Icon(Symbols.filter_list_rounded),
         ),
-        style:
-            gnKeyStyle(
-              _colors,
-              GnInk.violet.of(_colors),
-              solid: false,
-              radius: 10,
-            ).copyWith(
-              minimumSize: const WidgetStatePropertyAll(Size(0, 42)),
-              padding: const WidgetStatePropertyAll(.fromLTRB(12, 0, 14, 3)),
-            ),
       ),
     );
   }
@@ -620,7 +527,6 @@ class _GnToolStripState extends State<GnToolStrip> {
       String name,
       String label,
       IconData icon,
-      GnInk ink,
       Stow<dynamic, bool, dynamic> stow,
     })
   >
@@ -629,35 +535,30 @@ class _GnToolStripState extends State<GnToolStrip> {
       name: 'ink',
       label: 'Escritura a mano',
       icon: Symbols.draw_rounded,
-      ink: .blue,
       stow: stows.gnLassoInk,
     ),
     (
       name: 'highlighter',
       label: 'Resaltador',
       icon: Symbols.ink_highlighter_rounded,
-      ink: .amber,
       stow: stows.gnLassoHighlighter,
     ),
     (
       name: 'shapes',
       label: 'Formas',
       icon: Symbols.interests_rounded,
-      ink: .orange,
       stow: stows.gnLassoShapes,
     ),
     (
       name: 'text',
       label: 'Cajas de texto',
       icon: Symbols.text_fields_rounded,
-      ink: .violet,
       stow: stows.gnLassoText,
     ),
     (
       name: 'images',
       label: 'Imágenes y pegatinas',
       icon: Symbols.image_rounded,
-      ink: .teal,
       stow: stows.gnLassoImages,
     ),
   ];
@@ -673,9 +574,13 @@ class _GnToolStripState extends State<GnToolStrip> {
     };
     if (children.isEmpty) return const SizedBox.shrink();
 
-    return SingleChildScrollView(
-      scrollDirection: .horizontal,
-      child: Row(mainAxisSize: .min, spacing: 3, children: children),
+    // a dark box of its own, like a pencil case set into the bar
+    return GnPill(
+      elevation: 0,
+      child: SingleChildScrollView(
+        scrollDirection: .horizontal,
+        child: Row(mainAxisSize: .min, spacing: 2, children: children),
+      ),
     );
   }
 }
@@ -702,12 +607,12 @@ class _ColorDot extends StatelessWidget {
       child: Container(
         width: 30,
         height: 30,
-        margin: const .symmetric(horizontal: 2, vertical: 5),
+        margin: const .symmetric(horizontal: 3, vertical: 5),
         padding: const .all(2.5),
         decoration: BoxDecoration(
           shape: .circle,
           border: Border.all(
-            color: selected ? colors.primary : Colors.transparent,
+            color: selected ? colors.onSurface : Colors.transparent,
             width: 2,
           ),
         ),
@@ -715,13 +620,7 @@ class _ColorDot extends StatelessWidget {
           decoration: BoxDecoration(
             shape: .circle,
             color: color,
-            border: Border.all(color: colors.onSurface.withValues(alpha: 0.18)),
-            boxShadow: [
-              BoxShadow(
-                color: Color.lerp(color, Colors.black, 0.4)!,
-                offset: const Offset(0, 2),
-              ),
-            ],
+            border: Border.all(color: colors.onSurface.withValues(alpha: 0.3)),
           ),
           // the selected color can be changed: the arrow opens the palette
           child: selected

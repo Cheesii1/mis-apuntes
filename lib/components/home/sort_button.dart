@@ -1,6 +1,6 @@
 import 'package:flutter_hooks/flutter_hooks.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/data/prefs.dart';
@@ -19,15 +19,11 @@ class const BrowseSortButton({super.key}) extends HookWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sortMetric = useValueListenable(stows.browseSortMetric);
-    final compact = MediaQuery.sizeOf(context).width < 500;
+    useListenable(stows.browseSortMetric);
     return GnButton(
-      ink: .violet,
-      label: compact ? null : 'Ordenar',
-      width: compact ? 44 : 58,
       tooltip: t.home.sort.sortBy,
       onPressed: () => _openDialog(context),
-      icon: sortMetric.icon,
+      icon: const Icon(Symbols.swap_vert_rounded),
     );
   }
 }
@@ -89,9 +85,9 @@ enum SortMetric {
   static const codec = EnumCodec(values);
 
   Widget get icon => switch (this) {
-    .nameAToZ => const FaIcon(FontAwesomeIcons.arrowDownAZ),
-    .nameZToA => const FaIcon(FontAwesomeIcons.arrowUpAZ),
-    .lastModifiedNewToOld => const Icon(Icons.hourglass_bottom),
-    .lastModifiedOldToNew => const Icon(Icons.hourglass_top),
+    .nameAToZ => const Icon(Symbols.arrow_downward_rounded),
+    .nameZToA => const Icon(Symbols.arrow_upward_rounded),
+    .lastModifiedNewToOld => const Icon(Symbols.hourglass_bottom_rounded),
+    .lastModifiedOldToNew => const Icon(Symbols.hourglass_top_rounded),
   };
 }
