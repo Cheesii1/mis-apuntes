@@ -228,6 +228,15 @@ class const HistoricMultiplePageDelete({
       .new(pageIndex: pageIndex, pages: pages);
 }
 
+/// Strokes were replaced by others, e.g. by the partial eraser.
+class const HistoricReplace({
+  required final List<Stroke> removed,
+  required final List<Stroke> added,
+}) extends Historic {
+  @override
+  HistoricReplace reverse() => .new(removed: added, added: removed);
+}
+
 /// A change in the Quill text editor.
 class const HistoricQuillChange({
   required final int pageIndex,

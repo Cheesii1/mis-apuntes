@@ -139,7 +139,7 @@ class Stows {
   );
   final editorAutoInvert = PlainStow(
     'editorAutoInvert',
-    true,
+    false,
     volatile: !_isOnMainIsolate,
   );
   final preferGreyscale = PlainStow(
@@ -186,6 +186,17 @@ class Stows {
     volatile: !_isOnMainIsolate,
   );
 
+  final gnOpenTabs = PlainStow(
+    'gnOpenTabs',
+    <String>[],
+    volatile: !_isOnMainIsolate,
+  );
+  final eraserSize = PlainStow('eraserSize', 10, volatile: !_isOnMainIsolate);
+  final eraserPartial = PlainStow(
+    'eraserPartial',
+    true,
+    volatile: !_isOnMainIsolate,
+  );
   final disableEraserAfterUse = PlainStow(
     'disableEraserAfterUse',
     false,

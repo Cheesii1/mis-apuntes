@@ -35,6 +35,9 @@ void main() {
     FlavorConfig.setup();
 
     setUpAll(() => Future.wait([FileManager.init(), PencilShader.init()]));
+    // the dark goldens were recorded with auto invert on,
+    // which this fork turns off by default so that paper colors are real
+    setUp(() => stows.editorAutoInvert.value = true);
 
     const laserSbn = 'v17_laser_pointer.sbn2';
     const pencilSbn = 'v18_pencil.sbn2';

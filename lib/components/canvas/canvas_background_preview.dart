@@ -41,8 +41,13 @@ class CanvasBackgroundPreview extends StatelessWidget {
       pageSize.height / pageSize.width * fixedWidth,
     );
 
+    final darkPaper =
+        (backgroundColor?.computeLuminance() ?? 1) <= 0.1 &&
+        backgroundImage == null;
     final invertColorScheme =
-        !stows.editorAutoInvert.value && colorScheme.brightness == .dark;
+        !stows.editorAutoInvert.value &&
+        colorScheme.brightness == .dark &&
+        !darkPaper;
 
     final Color backgroundPrimaryColor = colorScheme.primary.withInversion(
       invertColorScheme,

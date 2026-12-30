@@ -1,15 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:collapsible/collapsible.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart' as flutter_quill;
+import 'package:go_router/go_router.dart';
 import 'package:keybinder/keybinder.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,8 +24,13 @@ import 'package:saber/components/canvas/canvas_image.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/save_indicator.dart';
 import 'package:saber/components/editor/read_only_banner.dart';
+import 'package:saber/components/goodnotes/gn_add_page_panel.dart';
+import 'package:saber/components/goodnotes/gn_sticker_panel.dart';
+import 'package:saber/components/goodnotes/gn_style.dart';
+import 'package:saber/components/goodnotes/gn_tab_bar.dart';
+import 'package:saber/components/goodnotes/gn_tool_layer.dart';
+import 'package:saber/components/goodnotes/gn_top_bar.dart';
 import 'package:saber/components/theming/adaptive_alert_dialog.dart';
-import 'package:saber/components/theming/adaptive_icon.dart';
 import 'package:saber/components/theming/dynamic_material_app.dart';
 import 'package:saber/components/theming/saber_theme.dart';
 import 'package:saber/components/toolbar/editor_bottom_sheet.dart';
@@ -37,8 +43,11 @@ import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/extensions/change_notifier_extensions.dart';
 import 'package:saber/data/extensions/matrix4_extensions.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
+import 'package:saber/data/goodnotes/open_tabs.dart';
+import 'package:saber/data/goodnotes/shape_tool.dart';
 import 'package:saber/data/nextcloud/saber_syncer.dart';
 import 'package:saber/data/prefs.dart';
+import 'package:saber/data/routes.dart';
 import 'package:saber/data/tools/_tool.dart';
 import 'package:saber/data/tools/eraser.dart';
 import 'package:saber/data/tools/highlighter.dart';
@@ -160,6 +169,9 @@ class EditorState extends State<Editor> {
     stows.lastTool.value = tool.toolId;
   }
 
+  /// Which floating panels of the editor are open.
+  final gnPanels = GnPanels();
+
   ValueNotifier<SavingState> savingState = ValueNotifier(SavingState.saved);
   Timer? _delayedSaveTimer;
   Timer? _watchServerTimer;
@@ -212,6 +224,10 @@ class EditorState extends State<Editor> {
     coreInfo = await EditorCoreInfo.loadFromFilePath(filePath);
     if (coreInfo.readOnly) {
       log.info('Loaded file as read-only: ${coreInfo.readOnlyReason}');
+    }
+    if (mounted && filePath != Whiteboard.filePath) {
+      _tabPath = coreInfo.filePath;
+      GnOpenTabs.open(_tabPath);
     }
 
     for (int pageIndex = 0; pageIndex < coreInfo.pages.length; pageIndex++) {
@@ -292,7 +308,8 @@ class EditorState extends State<Editor> {
   /// plus an extra blank page
   void createPage(int pageIndex) {
     while (pageIndex >= coreInfo.pages.length - 1) {
-      final page = EditorPage();
+      // new pages keep the size of the one before
+      final page = EditorPage(size: coreInfo.pages.lastOrNull?.size);
       coreInfo.pages.add(page);
       listenToQuillChanges(page.quill, coreInfo.pages.length - 1);
     }
@@ -477,6 +494,19 @@ class EditorState extends State<Editor> {
 
       case (final HistoricBackgroundPatternChange historic):
         coreInfo.backgroundPattern = historic.change.previous;
+
+      case (final HistoricReplace historic):
+        for (final stroke in historic.added) {
+          coreInfo.pages[stroke.pageIndex].strokes.remove(stroke);
+        }
+        for (final stroke in historic.removed) {
+          createPage(stroke.pageIndex);
+          coreInfo.pages[stroke.pageIndex].insertStroke(stroke);
+        }
+        removeExcessPages();
+        for (final page in coreInfo.pages) {
+          page.redrawStrokes();
+        }
     }
 
     if (historic is! HistoricMove) {
@@ -573,6 +603,9 @@ class EditorState extends State<Editor> {
         dragPageIndex!,
         currentPressure,
       );
+    } else if (currentTool is Eraser && (currentTool as Eraser).partial) {
+      (currentTool as Eraser).rubOut(position, position, page.strokes);
+      page.redrawStrokes();
     } else if (currentTool is Eraser) {
       for (final stroke in (currentTool as Eraser).checkForOverlappingStrokes(
         position,
@@ -616,6 +649,9 @@ class EditorState extends State<Editor> {
 
     if (currentTool is Pen) {
       (currentTool as Pen).onDragUpdate(position, currentPressure);
+      page.redrawStrokes();
+    } else if (currentTool is Eraser && (currentTool as Eraser).partial) {
+      (currentTool as Eraser).rubOut(previousPosition, position, page.strokes);
       page.redrawStrokes();
     } else if (currentTool is Eraser) {
       for (final stroke in (currentTool as Eraser).checkForOverlappingStrokes(
@@ -772,6 +808,7 @@ class EditorState extends State<Editor> {
 
         if (stows.autoStraightenLines.value &&
             currentTool is! ShapePen &&
+            currentTool is! GnShapeTool &&
             newStroke.isStraightLine()) {
           newStroke.convertToLine();
         }
@@ -780,11 +817,18 @@ class EditorState extends State<Editor> {
         page.insertStroke(newStroke);
         history.recordChange(HistoricAdd(strokes: [newStroke], images: []));
       } else if (currentTool is Eraser) {
-        final erased = (currentTool as Eraser).onDragEnd();
+        final eraser = currentTool as Eraser;
+        final erased = eraser.onDragEnd();
+        final (removed, added) = eraser.takeRubbedOut();
         if (stylusButtonWasPressed || stows.disableEraserAfterUse.value) {
           // restore previous tool
           stylusButtonWasPressed = false;
           currentTool = _lastNonEraserTool;
+        }
+        if (removed.isNotEmpty) {
+          removeExcessPages();
+          history.recordChange(HistoricReplace(removed: removed, added: added));
+          return;
         }
         if (erased.isEmpty) return;
         history.recordChange(HistoricDelete(strokes: erased, images: []));
@@ -1109,6 +1153,10 @@ class EditorState extends State<Editor> {
         coreInfo.filePath.lastIndexOf(Editor.extension),
       );
       needsNaming = false;
+      if (_tabPath.isNotEmpty) {
+        GnOpenTabs.rename(_tabPath, coreInfo.filePath);
+        _tabPath = coreInfo.filePath;
+      }
     }
 
     final actualName = coreInfo.fileName;
@@ -1428,11 +1476,7 @@ class EditorState extends State<Editor> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
     final platform = Theme.of(context).platform;
-    final isToolbarVertical =
-        stows.editorToolbarAlignment.value == .left ||
-        stows.editorToolbarAlignment.value == .right;
 
     final Widget canvas = CanvasGestureDetector(
       key: _canvasGestureDetectorKey,
@@ -1478,211 +1522,174 @@ class EditorState extends State<Editor> {
           : null,
     );
 
-    final Widget toolbar = Collapsible(
-      axis: isToolbarVertical ? .horizontal : .vertical,
-      collapsed:
-          DynamicMaterialApp.isFullscreen &&
-          !stows.editorToolbarShowInFullscreen.value,
-      maintainState: true,
-      child: SafeArea(
-        bottom: stows.editorToolbarAlignment.value != .up,
-        child: Toolbar(
-          readOnly: coreInfo.readOnly,
-          setTool: (tool) {
-            if (tool is Eraser && currentTool is Eraser) {
-              // setTool(Eraser) is a special case to toggle the eraser on/off
-              tool = _lastNonEraserTool;
-            }
+    // Never mounted: it carries the tool state and callbacks to our layout.
+    final actions = Toolbar(
+      readOnly: coreInfo.readOnly,
+      setTool: (tool) {
+        if (tool is Eraser && currentTool is Eraser) {
+          // setTool(Eraser) is a special case to toggle the eraser on/off
+          tool = _lastNonEraserTool;
+        }
 
-            currentTool = tool;
+        currentTool = tool;
 
-            if (tool is Highlighter) {
-              Highlighter.currentHighlighter = tool;
-            } else if (tool is Pencil) {
-              Pencil.currentPencil = tool;
-            } else if (tool is Pen) {
-              Pen.currentPen = tool;
-            }
+        if (tool is Highlighter) {
+          Highlighter.currentHighlighter = tool;
+        } else if (tool is Pencil) {
+          Pencil.currentPencil = tool;
+        } else if (tool is Pen) {
+          Pen.currentPen = tool;
+        }
 
-            if (mounted) setState(() {});
-          },
-          currentTool: currentTool,
-          duplicateSelection: () {
+        if (mounted) setState(() {});
+      },
+      currentTool: currentTool,
+      duplicateSelection: () {
+        final select = currentTool as Select;
+        if (!select.doneSelecting) return;
+
+        setState(() {
+          final page = coreInfo.pages[select.selectResult.pageIndex];
+          final strokes = select.selectResult.strokes;
+          final images = select.selectResult.images;
+
+          const duplicationFeedbackOffset = Offset(25, -25);
+
+          final duplicatedStrokes = strokes.map((stroke) {
+            return stroke.copy()..shift(duplicationFeedbackOffset);
+          }).toList();
+
+          final duplicatedImages = images.map((image) {
+            return image.copy()
+              ..id = coreInfo.nextImageId++
+              ..dstRect.shift(duplicationFeedbackOffset);
+          }).toList();
+
+          page.strokes.addAll(duplicatedStrokes);
+          page.images.addAll(duplicatedImages);
+
+          select.selectResult = select.selectResult.copyWith(
+            strokes: duplicatedStrokes,
+            images: duplicatedImages,
+            path: select.selectResult.path.shift(duplicationFeedbackOffset),
+          );
+
+          history.recordChange(
+            HistoricAdd(strokes: duplicatedStrokes, images: duplicatedImages),
+          );
+          autosaveAfterDelay();
+        });
+      },
+      deleteSelection: () {
+        final select = currentTool as Select;
+        if (!select.doneSelecting) {
+          return;
+        }
+
+        setState(() {
+          final page = coreInfo.pages[select.selectResult.pageIndex];
+          final strokes = select.selectResult.strokes;
+          final images = select.selectResult.images;
+
+          for (final stroke in strokes) {
+            page.strokes.remove(stroke);
+          }
+          for (final image in images) {
+            page.images.remove(image);
+          }
+
+          select.unselect();
+
+          history.recordChange(
+            HistoricDelete(strokes: strokes, images: images),
+          );
+          autosaveAfterDelay();
+        });
+      },
+      setColor: (color) {
+        setState(() {
+          stows.recentColors.save(color);
+
+          if (currentTool is Highlighter) {
+            (currentTool as Highlighter).color = color.withAlpha(
+              Highlighter.alpha,
+            );
+          } else if (currentTool is Pen) {
+            (currentTool as Pen).color = color;
+          } else if (currentTool is Select) {
+            // Changes color of selected strokes
             final select = currentTool as Select;
-            if (!select.doneSelecting) return;
-
-            setState(() {
-              final page = coreInfo.pages[select.selectResult.pageIndex];
+            if (select.doneSelecting) {
               final strokes = select.selectResult.strokes;
-              final images = select.selectResult.images;
 
-              const duplicationFeedbackOffset = Offset(25, -25);
-
-              final duplicatedStrokes = strokes.map((stroke) {
-                return stroke.copy()..shift(duplicationFeedbackOffset);
-              }).toList();
-
-              final duplicatedImages = images.map((image) {
-                return image.copy()
-                  ..id = coreInfo.nextImageId++
-                  ..dstRect.shift(duplicationFeedbackOffset);
-              }).toList();
-
-              page.strokes.addAll(duplicatedStrokes);
-              page.images.addAll(duplicatedImages);
-
-              select.selectResult = select.selectResult.copyWith(
-                strokes: duplicatedStrokes,
-                images: duplicatedImages,
-                path: select.selectResult.path.shift(duplicationFeedbackOffset),
-              );
+              final colorChanges = <Stroke, Change<Color>>{};
+              for (final stroke in strokes) {
+                colorChanges[stroke] = Change(
+                  previous: stroke.color,
+                  current: color,
+                );
+                stroke.color = color;
+              }
 
               history.recordChange(
-                HistoricAdd(
-                  strokes: duplicatedStrokes,
-                  images: duplicatedImages,
+                HistoricColorChange(
+                  pageIndex: strokes.first.pageIndex,
+                  colorChanges: colorChanges,
                 ),
               );
               autosaveAfterDelay();
-            });
-          },
-          deleteSelection: () {
-            final select = currentTool as Select;
-            if (!select.doneSelecting) {
-              return;
             }
-
-            setState(() {
-              final page = coreInfo.pages[select.selectResult.pageIndex];
-              final strokes = select.selectResult.strokes;
-              final images = select.selectResult.images;
-
-              for (final stroke in strokes) {
-                page.strokes.remove(stroke);
-              }
-              for (final image in images) {
-                page.images.remove(image);
-              }
-
-              select.unselect();
-
-              history.recordChange(
-                HistoricDelete(strokes: strokes, images: images),
-              );
-              autosaveAfterDelay();
-            });
-          },
-          setColor: (color) {
-            setState(() {
-              stows.recentColors.save(color);
-
-              if (currentTool is Highlighter) {
-                (currentTool as Highlighter).color = color.withAlpha(
-                  Highlighter.alpha,
-                );
-              } else if (currentTool is Pen) {
-                (currentTool as Pen).color = color;
-              } else if (currentTool is Select) {
-                // Changes color of selected strokes
-                final select = currentTool as Select;
-                if (select.doneSelecting) {
-                  final strokes = select.selectResult.strokes;
-
-                  final colorChanges = <Stroke, Change<Color>>{};
-                  for (final stroke in strokes) {
-                    colorChanges[stroke] = Change(
-                      previous: stroke.color,
-                      current: color,
-                    );
-                    stroke.color = color;
-                  }
-
-                  history.recordChange(
-                    HistoricColorChange(
-                      pageIndex: strokes.first.pageIndex,
-                      colorChanges: colorChanges,
-                    ),
-                  );
-                  autosaveAfterDelay();
-                }
-              }
-            });
-          },
-          quillFocus: quillFocus,
-          textEditing: currentTool == Tool.textEditing,
-          toggleTextEditing: () => setState(() {
-            if (currentTool == Tool.textEditing) {
-              currentTool = Pen.currentPen;
-              for (final page in coreInfo.pages) {
-                // unselect text, but maintain cursor position
-                page.quill.controller.moveCursorToPosition(
-                  page.quill.controller.selection.extentOffset,
-                );
-                page.quill.focusNode.unfocus();
-              }
-            } else {
-              currentTool = Tool.textEditing;
-              quillFocus.value = coreInfo.pages[currentPageIndex].quill
-                ..focusNode.requestFocus();
-            }
-          }),
-          undo: undo,
-          isUndoPossible: history.canUndo,
-          redo: redo,
-          isRedoPossible: history.canRedo,
-          toggleFingerDrawing: () {
-            stows.editorFingerDrawing.value = !stows.editorFingerDrawing.value;
-            lastSeenPointerCount = 0;
-          },
-          pickPhoto: _pickPhotos,
-          paste: paste,
-          exportAsSba: exportAsSba,
-          exportAsPdf: exportAsPdf,
-          exportAsPng: exportAsPng,
-        ),
-      ),
+          }
+        });
+      },
+      quillFocus: quillFocus,
+      textEditing: currentTool == Tool.textEditing,
+      toggleTextEditing: () => setState(() {
+        if (currentTool == Tool.textEditing) {
+          currentTool = Pen.currentPen;
+          for (final page in coreInfo.pages) {
+            // unselect text, but maintain cursor position
+            page.quill.controller.moveCursorToPosition(
+              page.quill.controller.selection.extentOffset,
+            );
+            page.quill.focusNode.unfocus();
+          }
+        } else {
+          currentTool = Tool.textEditing;
+          quillFocus.value = coreInfo.pages[currentPageIndex].quill
+            ..focusNode.requestFocus();
+        }
+      }),
+      undo: undo,
+      isUndoPossible: history.canUndo,
+      redo: redo,
+      isRedoPossible: history.canRedo,
+      toggleFingerDrawing: () {
+        stows.editorFingerDrawing.value = !stows.editorFingerDrawing.value;
+        lastSeenPointerCount = 0;
+      },
+      pickPhoto: _pickPhotos,
+      paste: paste,
+      exportAsSba: exportAsSba,
+      exportAsPdf: exportAsPdf,
+      exportAsPng: exportAsPng,
     );
 
-    final Widget body;
-    if (isToolbarVertical) {
-      final editorToolbarAlignment = stows.editorToolbarAlignment.value;
-      body = Row(
-        textDirection: editorToolbarAlignment == .left ? .ltr : .rtl,
-        children: [
-          toolbar,
-          Expanded(
-            child: Column(
-              children: [
-                Expanded(
-                  child: SafeArea(
-                    left: editorToolbarAlignment != .left,
-                    right: editorToolbarAlignment != .right,
-                    child: canvas,
-                  ),
-                ),
-                readonlyBanner,
-              ],
-            ),
+    final brightness = Theme.brightnessOf(context);
+    final body = Column(
+      children: [
+        Expanded(
+          child: GnToolLayer(
+            actions: actions,
+            panels: gnPanels,
+            invert: stows.editorAutoInvert.value && brightness == .dark,
+            child: SafeArea(top: false, child: canvas),
           ),
-        ],
-      );
-    } else {
-      final editorToolbarAlignment = stows.editorToolbarAlignment.value;
-      body = Column(
-        verticalDirection: editorToolbarAlignment == .up ? .up : .down,
-        children: [
-          Expanded(
-            child: SafeArea(
-              top: editorToolbarAlignment != .up,
-              bottom: editorToolbarAlignment != .down,
-              child: canvas,
-            ),
-          ),
-          toolbar,
-          readonlyBanner,
-        ],
-      );
-    }
+        ),
+        _textToolbar(),
+        readonlyBanner,
+      ],
+    );
 
     return ValueListenableBuilder(
       valueListenable: savingState,
@@ -1707,81 +1714,21 @@ class EditorState extends State<Editor> {
         );
       },
       child: Scaffold(
-        appBar: DynamicMaterialApp.isFullscreen
+        backgroundColor: GnColors.surround,
+        appBar:
+            DynamicMaterialApp.isFullscreen &&
+                !stows.editorToolbarShowInFullscreen.value
             ? null
-            : AppBar(
-                toolbarHeight: kToolbarHeight,
-                title: widget.customTitle != null
-                    ? Text(widget.customTitle!)
-                    : Form(
-                        key: _filenameFormKey,
-                        autovalidateMode: AutovalidateMode.onUserInteraction,
-                        child: TextFormField(
-                          decoration: const InputDecoration(
-                            border: InputBorder.none,
-                          ),
-                          controller: filenameTextEditingController,
-                          onChanged: renameFile,
-                          autofocus: needsNaming,
-                          validator: _validateFilenameTextField,
-                        ),
-                      ),
-                leading: SaveIndicator(
-                  savingState: savingState,
-                  triggerSave: saveToFile,
-                ),
-                actions: [
-                  IconButton(
-                    icon: const AdaptiveIcon(
-                      icon: Icons.insert_page_break,
-                      cupertinoIcon: CupertinoIcons.add,
-                    ),
-                    tooltip: t.editor.menu.insertPage,
-                    onPressed: () => setState(() {
-                      final currentPageIndex = this.currentPageIndex;
-                      insertPageAfter(currentPageIndex);
-                      CanvasGestureDetector.scrollToPage(
-                        pageIndex: currentPageIndex + 1,
-                        pages: coreInfo.pages,
-                        screenWidth: MediaQuery.sizeOf(context).width,
-                        transformationController: _transformationController,
-                      );
-                    }),
-                  ),
-                  IconButton(
-                    icon: const AdaptiveIcon(
-                      icon: Icons.grid_view,
-                      cupertinoIcon: CupertinoIcons.rectangle_grid_2x2,
-                    ),
-                    tooltip: t.editor.pages,
-                    onPressed: () {
-                      showDialog(
-                        context: context,
-                        builder: (context) => AdaptiveAlertDialog(
-                          title: Text(t.editor.pages),
-                          content: pageManager(context),
-                          actions: const [],
-                        ),
-                      );
-                    },
-                  ),
-                  IconButton(
-                    icon: const AdaptiveIcon(
-                      icon: Icons.more_vert,
-                      cupertinoIcon: CupertinoIcons.ellipsis_vertical,
-                    ),
-                    onPressed: () {
-                      showModalBottomSheet(
-                        context: context,
-                        builder: (context) => bottomSheet(context),
-                        isScrollControlled: true,
-                        showDragHandle: true,
-                        backgroundColor: colorScheme.surface,
-                        constraints: const BoxConstraints(maxWidth: 500),
-                      );
-                    },
-                  ),
-                ],
+            : GnTopBar(
+                actions: actions,
+                showTitleRow: !DynamicMaterialApp.isFullscreen,
+                tabs: _titleRow(),
+                onShowPages: _showPages,
+                onAddPage: _showAddPage,
+                onStickers: _showStickers,
+                onMore: _showMenu,
+                onToggleOptions: gnPanels.toggleOptions,
+                onToggleExport: gnPanels.toggleExport,
               ),
         body: body,
         floatingActionButton:
@@ -1796,6 +1743,311 @@ class EditorState extends State<Editor> {
               )
             : null,
       ),
+    );
+  }
+
+  /// The tabs of the open documents; the current one can be renamed.
+  Widget _titleRow() {
+    return Theme(
+      data: gnPanelTheme(),
+      child: Align(
+        alignment: .bottomLeft,
+        child: GnTabBar(
+          currentPath: _tabPath,
+          onOpen: _openTab,
+          onClose: _closeTab,
+          currentTab: Row(
+            children: [
+              // goes back once saved, saves before that
+              SaveIndicator(savingState: savingState, triggerSave: saveToFile),
+              Expanded(
+                child: widget.customTitle != null
+                    ? Text(widget.customTitle!)
+                    : Form(
+                        key: _filenameFormKey,
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        child: TextFormField(
+                          decoration: const InputDecoration(
+                            border: InputBorder.none,
+                            isCollapsed: true,
+                          ),
+                          controller: filenameTextEditingController,
+                          onChanged: renameFile,
+                          autofocus: needsNaming,
+                          validator: _validateFilenameTextField,
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The path this document has among the tabs, or empty if it has none.
+  var _tabPath = '';
+
+  Future<void> _openTab(String path) async {
+    if (!await FileManager.doesFileExist(path + Editor.extension)) {
+      GnOpenTabs.close(path);
+      return;
+    }
+    await saveToFile();
+    if (!mounted) return;
+    _replaceWith(path);
+  }
+
+  Future<void> _closeTab(String path) async {
+    if (path != _tabPath) {
+      GnOpenTabs.close(path);
+      return;
+    }
+    await saveToFile();
+    if (!mounted) return;
+    final next = GnOpenTabs.close(path);
+    if (next != null) {
+      _replaceWith(next);
+    } else if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      context.go(HomeRoutes.routes.first.path);
+    }
+  }
+
+  /// Shows another document in place of this one.
+  void _replaceWith(String path) {
+    final route = RoutePaths.editFilePath(path);
+    if (ModalRoute.of(context)?.settings is Page) {
+      context.pushReplacement(route);
+    } else {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (context) => Editor(path: path),
+          settings: RouteSettings(name: route),
+        ),
+      );
+    }
+  }
+
+  /// The formatting bar shown while typing text.
+  Widget _textToolbar() {
+    return ValueListenableBuilder(
+      valueListenable: quillFocus,
+      builder: (context, quill, _) {
+        if (quill == null || currentTool != Tool.textEditing) {
+          return const SizedBox.shrink();
+        }
+        return Theme(
+          data: gnPanelTheme(),
+          child: Material(
+            color: GnColors.panel,
+            child: flutter_quill.QuillSimpleToolbar(
+              controller: quill.controller,
+              config: flutter_quill.QuillSimpleToolbarConfig(
+                // scrollable on Android and iOS
+                multiRowsDisplay: !Platform.isAndroid && !Platform.isIOS,
+                showUndo: false,
+                showRedo: false,
+                showFontSize: false,
+                showFontFamily: false,
+                showClearFormat: false,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showPages() {
+    showDialog(
+      context: context,
+      builder: (context) => AdaptiveAlertDialog(
+        title: Text(t.editor.pages),
+        content: pageManager(context),
+        actions: const [],
+      ),
+    );
+  }
+
+  /// Asks for the paper of a new page, or of the one at [pageIndex].
+  Future<GnPaperChoice?> _askPaper({
+    required bool adding,
+    required int pageIndex,
+  }) {
+    final page = coreInfo.pages[pageIndex];
+    return showDialog<GnPaperChoice>(
+      context: context,
+      builder: (context) => Theme(
+        data: gnPanelTheme(),
+        child: Dialog(
+          alignment: .topRight,
+          insetPadding: const .fromLTRB(16, 72, 16, 16),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: GnPaperPanel(
+              adding: adding,
+              pattern: coreInfo.backgroundPattern,
+              color: coreInfo.backgroundColor,
+              pageSize: page.size,
+              canResize: adding || page.isEmpty,
+              lineHeight: coreInfo.lineHeight,
+              lineThickness: coreInfo.lineThickness,
+              canImportPdf: Editor.canRasterPdf,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Template and color belong to the whole document.
+  void _applyPaper(GnPaperChoice choice, int pageIndex) {
+    coreInfo.backgroundColor = choice.color;
+    final previous = coreInfo.backgroundPattern;
+    if (previous == choice.pattern) return;
+    coreInfo.backgroundPattern = choice.pattern;
+    stows.lastBackgroundPattern.value = choice.pattern;
+    history.recordChange(
+      HistoricBackgroundPatternChange(
+        pageIndex: pageIndex,
+        change: Change(previous: previous, current: choice.pattern),
+      ),
+    );
+  }
+
+  void _showAddPage() async {
+    if (coreInfo.readOnly) return;
+    final index = currentPageIndex;
+    final choice = await _askPaper(adding: true, pageIndex: index);
+    if (choice == null || !mounted || coreInfo.readOnly) return;
+
+    if (choice.pickImage || choice.importPdf) {
+      await (choice.pickImage ? _pickPhotos() : importPdf());
+      return;
+    }
+
+    final newIndex = switch (choice.at) {
+      .before => index,
+      .after => index + 1,
+      // before the blank page that is always at the end
+      .last => coreInfo.pages.length - (coreInfo.pages.last.isEmpty ? 1 : 0),
+    };
+    setState(() {
+      _applyPaper(choice, index);
+      insertPageAfter(newIndex - 1, size: choice.size);
+    });
+    CanvasGestureDetector.scrollToPage(
+      pageIndex: newIndex,
+      pages: coreInfo.pages,
+      screenWidth: MediaQuery.sizeOf(context).width,
+      transformationController: _transformationController,
+    );
+  }
+
+  void _showChangeTemplate() async {
+    if (coreInfo.readOnly) return;
+    final index = currentPageIndex;
+    final choice = await _askPaper(adding: false, pageIndex: index);
+    if (choice == null || !mounted || coreInfo.readOnly) return;
+
+    setState(() {
+      _applyPaper(choice, index);
+      final page = coreInfo.pages[index];
+      if (page.isEmpty && choice.size != page.size) {
+        // also resize the blank pages that follow it
+        for (var i = index; i < coreInfo.pages.length; i++) {
+          if (!coreInfo.pages[i].isEmpty) continue;
+          final resized = EditorPage(size: choice.size);
+          coreInfo.pages[i] = resized;
+          listenToQuillChanges(resized.quill, i);
+        }
+      }
+      autosaveAfterDelay();
+    });
+  }
+
+  /// Strokes and images remember their page number,
+  /// so update it after adding or removing pages.
+  void _renumberPages() {
+    for (var i = 0; i < coreInfo.pages.length; i++) {
+      coreInfo.pages[i].updatePageIndex(i);
+    }
+  }
+
+  void _showStickers() async {
+    if (coreInfo.readOnly) return;
+    final sticker = await showDialog<GnPickedSticker>(
+      context: context,
+      builder: (context) => Theme(
+        data: gnPanelTheme(),
+        child: const Dialog(
+          alignment: .topCenter,
+          insetPadding: .fromLTRB(16, 72, 16, 16),
+          child: SizedBox(width: 440, child: GnStickerPanel()),
+        ),
+      ),
+    );
+    if (sticker == null || !mounted || coreInfo.readOnly) return;
+
+    final page = coreInfo.pages[currentPageIndex];
+    final added = await _pickPhotos([
+      _PhotoInfo(sticker.bytes, sticker.extension),
+    ]);
+    if (added == 0 || !mounted) return;
+
+    // in the middle of what is on screen, not in the page's corner
+    final editorBox = this.context.findRenderObject()! as RenderBox;
+    final screenCenter = editorBox.localToGlobal(
+      editorBox.size.center(Offset.zero),
+    );
+    final center =
+        page.renderBox?.globalToLocal(screenCenter) ??
+        page.size.center(Offset.zero);
+    final halfWidth = sticker.size.width / 2;
+    final halfHeight = sticker.size.height / 2;
+    setState(() {
+      page.images.last.dstRect = .fromCenter(
+        center: Offset(
+          center.dx.clamp(
+            halfWidth,
+            max(halfWidth, page.size.width - halfWidth),
+          ),
+          center.dy.clamp(
+            halfHeight,
+            max(halfHeight, page.size.height - halfHeight),
+          ),
+        ),
+        width: sticker.size.width,
+        height: sticker.size.height,
+      );
+    });
+  }
+
+  void _showMenu() {
+    showModalBottomSheet(
+      context: context,
+      builder: (context) => Column(
+        mainAxisSize: .min,
+        children: [
+          if (!coreInfo.readOnly)
+            ListTile(
+              key: const Key('gn-change-template'),
+              leading: const Icon(Icons.auto_awesome_mosaic_outlined),
+              title: const Text('Cambiar plantilla'),
+              onTap: () {
+                Navigator.of(context).pop();
+                _showChangeTemplate();
+              },
+            ),
+          Flexible(child: bottomSheet(context)),
+        ],
+      ),
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: ColorScheme.of(context).surface,
+      constraints: const BoxConstraints(maxWidth: 500),
     );
   }
 
@@ -1958,6 +2210,7 @@ class EditorState extends State<Editor> {
           backgroundImage: page.backgroundImage?.copy()?..pageIndex += 1,
         );
         coreInfo.pages.insert(pageIndex + 1, newPage);
+        _renumberPages();
         listenToQuillChanges(newPage.quill, pageIndex + 1);
         history.recordChange(
           HistoricPageInsert(pageIndex: pageIndex + 1, page: newPage),
@@ -1969,6 +2222,7 @@ class EditorState extends State<Editor> {
         if (coreInfo.readOnly) return;
         final page = coreInfo.pages.removeAt(pageIndex);
         createPage(pageIndex - 1);
+        _renumberPages();
         history.recordChange(
           HistoricPageDelete(pageIndex: pageIndex, page: page),
         );
@@ -1978,10 +2232,12 @@ class EditorState extends State<Editor> {
     );
   }
 
-  void insertPageAfter(int pageIndex) => setState(() {
+  void insertPageAfter(int pageIndex, {Size? size}) => setState(() {
     if (coreInfo.readOnly) return;
-    final page = EditorPage();
+    final neighbor = coreInfo.pages[max(pageIndex, 0)];
+    final page = EditorPage(size: size ?? neighbor.size);
     coreInfo.pages.insert(pageIndex + 1, page);
+    _renumberPages();
     listenToQuillChanges(page.quill, pageIndex + 1);
     history.recordChange(
       HistoricPageInsert(pageIndex: pageIndex + 1, page: page),

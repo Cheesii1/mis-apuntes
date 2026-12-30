@@ -14,6 +14,7 @@ import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/canvas_preview.dart';
 import 'package:saber/components/canvas/inner_canvas.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
+import 'package:saber/data/goodnotes/paper.dart';
 import 'package:saber/data/is_this_a_test.dart';
 import 'package:screenshot/screenshot.dart';
 
@@ -92,7 +93,12 @@ abstract class EditorExporter {
                   );
                   for (final stroke in strokes) {
                     final strokeColor = PdfColor.fromInt(
-                      stroke.color.toARGB32(),
+                      inkOnPaper(
+                        stroke.color,
+                        page.backgroundImage != null
+                            ? null
+                            : coreInfo.backgroundColor,
+                      ).toARGB32(),
                     ).flatten(background: backgroundColor);
 
                     /// Whether we need to fill the shape, or draw its stroke

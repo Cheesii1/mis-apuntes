@@ -10,6 +10,7 @@ import 'package:saber/components/canvas/_circle_stroke.dart';
 import 'package:saber/components/canvas/_rectangle_stroke.dart';
 import 'package:saber/data/extensions/list_extensions.dart';
 import 'package:saber/data/extensions/point_extensions.dart';
+import 'package:saber/data/goodnotes/partial_erase.dart';
 import 'package:sbn/has_size.dart';
 import 'package:sbn/tool_id.dart';
 
@@ -398,6 +399,52 @@ class Stroke {
     } else {
       return (firstPoint, lastPoint);
     }
+  }
+
+  /// The centre line of the ink, as used by the standard eraser.
+  @protected
+  List<PointVector> get outline => points;
+
+  /// A quick test to skip strokes that are nowhere near [center].
+  bool mayTouch(Offset center, double radius) {
+    if (this is CircleStroke || this is RectangleStroke) return true;
+    if (points.isEmpty) return false;
+    return lowQualityPath
+        .getBounds()
+        .inflate(radius + options.size + 20)
+        .contains(center);
+  }
+
+  /// What is left of this stroke after rubbing out a circle:
+  /// null if it is not touched, or the remaining pieces (maybe none).
+  /// This stroke is not modified.
+  List<Stroke>? erasedBy(Offset center, double radius) {
+    final pieces = splitOutsideCircle(
+      outline,
+      center,
+      radius + options.size / 2,
+    );
+    if (pieces == null) return null;
+    final isShape = this is CircleStroke || this is RectangleStroke;
+    return [
+      for (final piece in pieces)
+        Stroke(
+          color: color,
+          pressureEnabled: pressureEnabled && !isShape,
+          options: isShape
+              ? options.copyWith(
+                  thinning: 0,
+                  smoothing: 0,
+                  streamline: 0,
+                  simulatePressure: false,
+                  isComplete: true,
+                )
+              : options.copyWith(),
+          pageIndex: pageIndex,
+          page: page,
+          toolId: toolId,
+        )..points.addAll(piece),
+    ];
   }
 
   Stroke copy() => Stroke(

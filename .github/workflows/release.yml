@@ -1,0 +1,140 @@
+# Every push to main publishes a new version: the apps find it and offer it.
+name: Publicar versión
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: [README.md]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+
+env:
+  DEFINES: >-
+    --dart-define=UPDATE_CHECK=false
+    --dart-define=FLAVOR=MisApuntes
+    --dart-define=MIS_REPO=${{ github.repository }}
+
+jobs:
+  number:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.number.outputs.build }}
+      signed: ${{ steps.number.outputs.signed }}
+    steps:
+      # higher than any version installed by hand (138001)
+      - id: number
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          echo "build=$((139000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
+          if [ -n "$SIGNING_KEY" ] && [ -n "$SIGNING_PASSWORD" ]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Faltan los secretos SIGNING_KEY y SIGNING_PASSWORD: se compila, pero no se publica"
+          fi
+
+  android:
+    needs: number
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BUILD: ${{ needs.number.outputs.build }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: adil192/setup-flutter-submodule@v3
+        with:
+          flutter-path: submodules/flutter
+      # without the secrets Saber's public fallback key signs, and nothing is published
+      - name: Signing key
+        if: needs.number.outputs.signed == 'true'
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          echo "$SIGNING_KEY" | base64 -d > "$RUNNER_TEMP/mis-apuntes.jks"
+          {
+            echo "storePassword=$SIGNING_PASSWORD"
+            echo "keyPassword=$SIGNING_PASSWORD"
+            echo "keyAlias=misapuntes"
+            echo "storeFile=$RUNNER_TEMP/mis-apuntes.jks"
+          } > android/key.properties
+      - name: Build
+        run: >-
+          flutter build apk --release --target-platform android-arm64
+          --build-number=$BUILD --dart-define=MIS_BUILD=$BUILD $DEFINES
+      - run: cp build/app/outputs/flutter-apk/app-release.apk MisApuntes.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: MisApuntes.apk
+
+  windows:
+    needs: number
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      BUILD: ${{ needs.number.outputs.build }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: adil192/setup-flutter-submodule@v3
+        with:
+          flutter-path: submodules/flutter
+      - run: ./patches/pre/remove_permission_handler.sh
+        shell: bash
+      - name: Build
+        shell: bash
+        run: >-
+          flutter build windows --release
+          --build-number=$BUILD --dart-define=MIS_BUILD=$BUILD $DEFINES
+      # the Visual C++ runtime goes next to the app, so nothing else to install
+      - name: Add the Visual C++ runtime
+        shell: bash
+        run: |
+          for dll in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do
+            cp "/c/Windows/System32/$dll" build/windows/x64/runner/Release/
+          done
+      - name: Build the installer
+        shell: bash
+        run: |
+          command -v iscc || choco install -y innosetup
+          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" installers/mis_apuntes.iss
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: installers/MisApuntesSetup.exe
+
+  publish:
+    needs: [number, android, windows]
+    if: needs.number.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      BUILD: ${{ needs.number.outputs.build }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish the release
+        run: >-
+          gh release create "build-$BUILD" out/MisApuntes.apk
+          out/MisApuntesSetup.exe --repo "$GITHUB_REPOSITORY"
+          --target "$GITHUB_SHA" --title "Versión $BUILD"
+          --notes-file NOVEDADES.md

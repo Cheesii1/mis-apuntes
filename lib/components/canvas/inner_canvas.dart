@@ -64,11 +64,16 @@ class _InnerCanvasState extends State<InnerCanvas> {
     final colorScheme = theme.colorScheme;
     final brightness = theme.brightness;
     final invert = stows.editorAutoInvert.value && brightness == .dark;
-    final invertColorScheme =
-        !stows.editorAutoInvert.value && brightness == .dark;
-
     final Color backgroundColor =
         widget.coreInfo.backgroundColor ?? InnerCanvas.defaultBackgroundColor;
+
+    // the paper as it is shown, which decides the color of typed text
+    final darkPaper =
+        backgroundColor.withInversion(invert).computeLuminance() <= 0.1;
+
+    // dark themes have light accents, which only need inverting on light paper
+    final invertColorScheme =
+        !stows.editorAutoInvert.value && brightness == .dark && !darkPaper;
 
     final primaryColor = colorScheme.primary.withInversion(invertColorScheme);
     final secondaryColor = colorScheme.secondary.withInversion(
@@ -87,7 +92,7 @@ class _InnerCanvasState extends State<InnerCanvas> {
                 widget.coreInfo.pages[widget.pageIndex].quill.controller,
             config: QuillEditorConfig(
               customStyles: SaberQuillStyles.get(
-                invert: invert,
+                invert: darkPaper,
                 secondary: colorScheme.secondary,
                 lineHeight: widget.coreInfo.lineHeight,
               ),
@@ -144,6 +149,7 @@ class _InnerCanvasState extends State<InnerCanvas> {
           currentSelection: widget.currentSelection,
           primaryColor: primaryColor,
           page: page,
+          paper: page.backgroundImage != null ? null : backgroundColor,
           showPageIndicator: widget.showPageIndicator,
           pageIndex: widget.pageIndex,
           totalPages: widget.coreInfo.pages.length,

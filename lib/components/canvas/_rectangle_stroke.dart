@@ -20,6 +20,18 @@ class RectangleStroke extends Stroke {
     options.isComplete = true;
   }
 
+  @override
+  List<PointVector> get outline => [
+    for (final corner in [
+      rect.topLeft,
+      rect.topRight,
+      rect.bottomRight,
+      rect.bottomLeft,
+      rect.topLeft,
+    ])
+      PointVector(corner.dx, corner.dy),
+  ];
+
   factory fromJson(
     Map<String, dynamic> json, {
     required int fileVersion,

@@ -24,6 +24,15 @@ class CircleStroke extends Stroke {
     options.isComplete = true;
   }
 
+  @override
+  List<PointVector> get outline => [
+    for (var i = 0; i <= 72; i++)
+      PointVector(
+        center.dx + radius * cos(i * pi / 36),
+        center.dy + radius * sin(i * pi / 36),
+      ),
+  ];
+
   factory fromJson(
     Map<String, dynamic> json, {
     required int fileVersion,

@@ -1,3 +1,14 @@
+# Mis apuntes
+
+Copia personal de [Saber](https://github.com/saber-notes/saber) (GPL-3.0) con una
+interfaz distinta. Cambios desde Saber 1.38.0 (commit `1dd4da6`), 2026-12.
+Cada vez que se sube algo a `main` se publica una versión en *Releases*
+(Android y Windows), y la app avisa y se actualiza sola.
+
+El resto de este archivo es el de Saber.
+
+---
+
 # <img src="https://github.com/saber-notes/saber/raw/main/assets/icon/icon.png" width="30" height="30" alt="Logo"> Saber
 
 [<img src='https://github.com/saber-notes/saber/blob/main/assets_raw/badges/google-play-badge.svg'
