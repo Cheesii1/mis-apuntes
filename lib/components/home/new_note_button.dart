@@ -3,6 +3,7 @@ import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/goodnotes/gn_new_note_dialog.dart';
+import 'package:saber/components/home/new_folder_dialog.dart';
 import 'package:saber/components/navbar/bottom_navbar.dart';
 import 'package:saber/components/theming/saber_theme.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
@@ -11,10 +12,20 @@ import 'package:saber/i18n/strings.g.dart';
 import 'package:saber/pages/editor/editor.dart';
 
 class NewNoteButton extends StatefulWidget {
-  const new({super.key, required this.cupertino, this.path});
+  const new({
+    super.key,
+    required this.cupertino,
+    this.path,
+    this.createFolder,
+    this.doesFolderExist,
+  });
 
   final bool cupertino;
   final String? path;
+
+  /// With both of these, the button can also make folders.
+  final void Function(String)? createFolder;
+  final bool Function(String)? doesFolderExist;
 
   @override
   State<NewNoteButton> createState() => _NewNoteButtonState();
@@ -61,6 +72,18 @@ class _NewNoteButtonState extends State<NewNoteButton> {
         );
       },
       children: [
+        if (widget.createFolder != null && widget.doesFolderExist != null)
+          SpeedDialChild(
+            child: const Icon(Icons.create_new_folder_outlined),
+            label: 'Carpeta',
+            onTap: () => showDialog(
+              context: context,
+              builder: (context) => NewFolderDialog(
+                createFolder: widget.createFolder!,
+                doesFolderExist: widget.doesFolderExist!,
+              ),
+            ),
+          ),
         SpeedDialChild(
           child: const Icon(Icons.menu_book_outlined),
           label: 'Bloc de notas',

@@ -14,6 +14,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:saber/components/home/sort_button.dart';
 import 'package:saber/data/nextcloud/saber_syncer.dart';
+import 'package:saber/data/goodnotes/folder_style.dart';
+import 'package:saber/data/goodnotes/open_tabs.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/i18n/strings.g.dart';
 import 'package:saber/pages/editor/editor.dart';
@@ -494,9 +496,35 @@ class FileManager {
     await Future.wait(futures);
   }
 
-  static Future renameDirectory(String directoryPath, String newName) async {
+  static Future renameDirectory(String directoryPath, String newName) {
     directoryPath = _sanitisePath(directoryPath);
+    return _relocateDirectory(
+      directoryPath,
+      directoryPath.substring(0, directoryPath.lastIndexOf('/') + 1) + newName,
+    );
+  }
 
+  /// Puts a directory inside [parentPath], keeping its name.
+  /// Does nothing if that would replace another one or go inside itself.
+  static Future<bool> moveDirectory(
+    String directoryPath,
+    String parentPath,
+  ) async {
+    directoryPath = _sanitisePath(directoryPath);
+    final name = directoryPath.substring(directoryPath.lastIndexOf('/') + 1);
+    final newPath = _sanitisePath(
+      '${parentPath.endsWith('/') ? parentPath : '$parentPath/'}$name',
+    );
+
+    if (newPath == directoryPath) return false;
+    if (newPath.startsWith('$directoryPath/')) return false;
+    if (doesFileExist(newPath) || isDirectory(newPath)) return false;
+
+    await _relocateDirectory(directoryPath, newPath);
+    return true;
+  }
+
+  static Future _relocateDirectory(String directoryPath, String newPath) async {
     final directory = Directory(documentsDirectory + directoryPath);
     if (!directory.existsSync()) return;
 
@@ -508,10 +536,8 @@ class FileManager {
       }
     }
 
-    final String newPath =
-        directoryPath.substring(0, directoryPath.lastIndexOf('/') + 1) +
-        newName;
     await directory.rename(documentsDirectory + newPath);
+    GnOpenTabs.moveFolder(directoryPath, newPath);
 
     for (final child in children) {
       _renameReferences(directoryPath + child, newPath + child);
@@ -934,6 +960,7 @@ class FileManager {
   static Future _saveFileAsRecentlyAccessed(String filePath) async {
     // don't add assets to recently accessed
     if (assetFileRegex.hasMatch(filePath)) return;
+    if (GnFolderStyle.isStyleFile(filePath)) return;
 
     stows.recentFiles.value.remove(filePath);
     stows.recentFiles.value.insert(0, filePath);

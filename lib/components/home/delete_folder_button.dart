@@ -3,37 +3,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/theming/adaptive_alert_dialog.dart';
 import 'package:saber/i18n/strings.g.dart';
 
-class DeleteFolderButton extends StatelessWidget {
-  const new({
-    super.key,
-    required this.folderName,
-    required this.deleteFolder,
-    required this.isFolderEmpty,
-  });
-
-  final String folderName;
-  final Future<void> Function(String) deleteFolder;
-  final Future<bool> Function(String) isFolderEmpty;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      padding: .zero,
-      tooltip: t.home.deleteFolder.deleteFolder,
-      onPressed: () async {
-        await showDialog(
-          context: context,
-          builder: (context) => _DeleteFolderDialog(
-            folderName: folderName,
-            deleteFolder: deleteFolder,
-            isFolderEmpty: isFolderEmpty,
-          ),
-        );
-      },
-      icon: const Icon(Icons.delete_forever),
-    );
-  }
-}
+Future<void> showDeleteFolderDialog(
+  BuildContext context, {
+  required String folderName,
+  required Future<void> Function(String) deleteFolder,
+  required Future<bool> Function(String) isFolderEmpty,
+}) => showDialog(
+  context: context,
+  builder: (context) => _DeleteFolderDialog(
+    folderName: folderName,
+    deleteFolder: deleteFolder,
+    isFolderEmpty: isFolderEmpty,
+  ),
+);
 
 class _DeleteFolderDialog extends StatefulWidget {
   const new({

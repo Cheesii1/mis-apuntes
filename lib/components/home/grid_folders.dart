@@ -1,30 +1,38 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'dart:math';
+
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/goodnotes/gn_color_popup.dart';
+import 'package:saber/components/goodnotes/gn_folder.dart';
 import 'package:saber/components/home/delete_folder_button.dart';
 import 'package:saber/components/home/new_folder_dialog.dart';
 import 'package:saber/components/home/rename_folder_button.dart';
-import 'package:saber/components/theming/adaptive_icon.dart';
-import 'package:saber/data/extensions/list_extensions.dart';
+import 'package:saber/data/file_manager/file_manager.dart';
+import 'package:saber/data/goodnotes/folder_style.dart';
 import 'package:saber/i18n/strings.g.dart';
 
-class GridFolders extends StatelessWidget {
+class GridFolders extends StatefulWidget {
   const new({
     super.key,
+    required this.path,
     required this.isAtRoot,
     required this.onTap,
-    required this.crossAxisCount,
     required this.createFolder,
     required this.renameFolder,
     required this.isFolderEmpty,
     required this.deleteFolder,
     required this.doesFolderExist,
     required this.folders,
+    this.onMoved,
+    this.showNavigationCards = true,
   });
+
+  /// The folder that holds [folders], empty or `/` at the root.
+  final String path;
 
   final bool isAtRoot;
   final Function(String) onTap;
-  final int crossAxisCount;
 
   final void Function(String) createFolder;
   final bool Function(String) doesFolderExist;
@@ -34,210 +42,145 @@ class GridFolders extends StatelessWidget {
 
   final List<String> folders;
 
+  /// Called after a folder has been moved somewhere else.
+  final VoidCallback? onMoved;
+
+  /// Whether to show the cards to go back and to make a new folder.
+  final bool showNavigationCards;
+
+  @override
+  State<GridFolders> createState() => _GridFoldersState();
+}
+
+class _GridFoldersState extends State<GridFolders> {
+  String get _parent => widget.path.replaceAll(RegExp(r'/+$'), '');
+
+  void _redraw() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _openMenu(
+    String name,
+    GnFolderStyle style,
+    Offset position,
+  ) async {
+    final folder = '$_parent/$name';
+    final action = await showGnFolderMenu(context, position);
+    if (action == null || !mounted) return;
+
+    switch (action) {
+      case .color:
+        final color = await showGnColorPopup(
+          context,
+          title: 'Color de la carpeta',
+          current: style.shownColor,
+          presets: gnFolderColors,
+        );
+        if (color != null) await style.withColor(color).save(folder);
+      case .icon:
+        final icon = await showGnIconPicker(context, current: style.icon);
+        if (icon != null) {
+          await style.withIcon(icon.isEmpty ? null : icon).save(folder);
+        }
+      case .rename:
+        await showRenameFolderDialog(
+          context,
+          folderName: name,
+          doesFolderExist: widget.doesFolderExist,
+          renameFolder: (newName) => widget.renameFolder(name, newName),
+        );
+      case .move:
+        final parent = await showGnMoveFolderDialog(context, folder);
+        if (parent == null) return;
+        await FileManager.moveDirectory(folder, parent.isEmpty ? '/' : parent);
+        widget.onMoved?.call();
+      case .delete:
+        await showDeleteFolderDialog(
+          context,
+          folderName: name,
+          deleteFolder: widget.deleteFolder,
+          isFolderEmpty: widget.isFolderEmpty,
+        );
+    }
+    _redraw();
+  }
+
+  Widget _folder(String name, GnFolderStyle style) => GnFolderTile(
+    key: ValueKey(name),
+    name: name,
+    style: style,
+    modified: GnFolderStyle.modified('$_parent/$name'),
+    onTap: () => widget.onTap(name),
+    onFavorite: () async {
+      await style.withFavorite(!style.favorite).save('$_parent/$name');
+      _redraw();
+    },
+    onMenu: (position) => _openMenu(name, style, position),
+  );
+
+  Widget _navigation({
+    required String label,
+    required FaIconData icon,
+    required VoidCallback onTap,
+  }) => MouseRegion(
+    cursor: SystemMouseCursors.click,
+    child: GestureDetector(
+      behavior: .opaque,
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: .min,
+        children: [
+          GnFolderArt(color: Colors.grey.withValues(alpha: 0.35), icon: icon),
+          const SizedBox(height: 8),
+          Text(label, textAlign: .center),
+        ],
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    /// The cards that come before the actual folders
-    final extraCards = <_FolderCardType>[
-      if (!isAtRoot) .backFolder,
-      .newFolder,
+    final styles = {
+      for (final name in widget.folders)
+        name: GnFolderStyle.read('$_parent/$name'),
+    };
+    final tiles = <Widget Function()>[
+      if (widget.showNavigationCards && !widget.isAtRoot)
+        () => _navigation(
+          label: t.home.backFolder,
+          icon: FontAwesomeIcons.arrowLeft,
+          onTap: () => widget.onTap('..'),
+        ),
+      if (widget.showNavigationCards)
+        () => _navigation(
+          label: t.home.newFolder.newFolder,
+          icon: FontAwesomeIcons.plus,
+          onTap: () => showDialog(
+            context: context,
+            builder: (context) => NewFolderDialog(
+              createFolder: widget.createFolder,
+              doesFolderExist: widget.doesFolderExist,
+            ),
+          ),
+        ),
+      // favorites first
+      for (final favorite in [true, false])
+        for (final name in widget.folders)
+          if (styles[name]!.favorite == favorite)
+            () => _folder(name, styles[name]!),
     ];
 
     return SliverPadding(
       padding: const .symmetric(horizontal: 12, vertical: 8),
-      sliver: SliverAlignedGrid.count(
-        itemCount: folders.length + extraCards.length,
-        crossAxisCount: crossAxisCount,
-        mainAxisSpacing: 8,
-        itemBuilder: (context, index) {
-          final cardType = extraCards.getOrNull(index) ?? .realFolder;
-          final folderName = cardType == .realFolder
-              ? folders[index - extraCards.length]
-              : null;
-          return _GridFolder(
-            cardType: cardType,
-            folderName: folderName,
-            createFolder: createFolder,
-            doesFolderExist: doesFolderExist,
-            renameFolder: renameFolder,
-            isFolderEmpty: isFolderEmpty,
-            deleteFolder: deleteFolder,
-            onTap: onTap,
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _GridFolder extends StatefulWidget {
-  const new({
-    required this.cardType,
-    required this.folderName,
-    required this.createFolder,
-    required this.doesFolderExist,
-    required this.renameFolder,
-    required this.isFolderEmpty,
-    required this.deleteFolder,
-    required this.onTap,
-  }) : assert(
-         (folderName == null) ^ (cardType == .realFolder),
-         'Real folders must specify a folder name',
-       );
-
-  final _FolderCardType cardType;
-  final String? folderName;
-  final void Function(String) createFolder;
-  final bool Function(String) doesFolderExist;
-  final Future<void> Function(String oldName, String newName) renameFolder;
-  final Future<bool> Function(String) isFolderEmpty;
-  final Future<void> Function(String) deleteFolder;
-  final Function(String) onTap;
-
-  @override
-  State<_GridFolder> createState() => _GridFolderState();
-}
-
-class _GridFolderState extends State<_GridFolder> {
-  ValueNotifier<bool> expanded = ValueNotifier(false);
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
-    final cardElevatedColor = Color.alphaBlend(
-      colorScheme.primary.withValues(alpha: 0.05),
-      colorScheme.surface,
-    );
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: () {
-          if (expanded.value) return;
-          switch (widget.cardType) {
-            case .newFolder:
-              showDialog(
-                context: context,
-                builder: (context) => NewFolderDialog(
-                  createFolder: widget.createFolder,
-                  doesFolderExist: widget.doesFolderExist,
-                ),
-              );
-            case .backFolder:
-              widget.onTap('..');
-            case .realFolder:
-              widget.onTap(widget.folderName!);
-          }
-        },
-        onLongPress: widget.cardType == .realFolder
-            ? () => expanded.value = !expanded.value
-            : null,
-        onSecondaryTap: widget.cardType == .realFolder
-            ? () => expanded.value = !expanded.value
-            : null,
-        child: Card(
-          child: Padding(
-            padding: const .all(8),
-            child: Column(
-              mainAxisSize: .min,
-              children: [
-                SizedBox(
-                  width: double.infinity,
-                  child: Stack(
-                    children: [
-                      Center(
-                        child: Tooltip(
-                          message: switch (widget.cardType) {
-                            .backFolder => t.home.backFolder,
-                            .newFolder => t.home.newFolder.newFolder,
-                            .realFolder => '',
-                          },
-                          child: AdaptiveIcon(
-                            icon: switch (widget.cardType) {
-                              .backFolder => Icons.folder_open,
-                              .newFolder => Icons.create_new_folder,
-                              .realFolder => Icons.folder,
-                            },
-                            cupertinoIcon: switch (widget.cardType) {
-                              .backFolder => CupertinoIcons.folder_open,
-                              .newFolder =>
-                                CupertinoIcons.folder_fill_badge_plus,
-                              .realFolder => CupertinoIcons.folder_fill,
-                            },
-                            size: 50,
-                          ),
-                        ),
-                      ),
-                      if (widget.cardType == .realFolder)
-                        Positioned.fill(
-                          child: ValueListenableBuilder(
-                            valueListenable: expanded,
-                            builder: (context, expanded, child) =>
-                                AnimatedOpacity(
-                                  opacity: expanded ? 1 : 0,
-                                  duration: const Duration(milliseconds: 200),
-                                  child: IgnorePointer(
-                                    ignoring: !expanded,
-                                    child: child!,
-                                  ),
-                                ),
-                            child: GestureDetector(
-                              onTap: () => expanded.value = !expanded.value,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: .topCenter,
-                                    end: .bottomCenter,
-                                    colors: [
-                                      cardElevatedColor.withValues(alpha: 0.3),
-                                      cardElevatedColor.withValues(alpha: 0.9),
-                                      cardElevatedColor.withValues(alpha: 1),
-                                    ],
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: .center,
-                                  crossAxisAlignment: .end,
-                                  children: [
-                                    RenameFolderButton(
-                                      folderName: widget.folderName!,
-                                      doesFolderExist: widget.doesFolderExist,
-                                      renameFolder: (String folderName) async {
-                                        await widget.renameFolder(
-                                          widget.folderName!,
-                                          folderName,
-                                        );
-                                        expanded.value = false;
-                                      },
-                                    ),
-                                    DeleteFolderButton(
-                                      folderName: widget.folderName!,
-                                      deleteFolder: (String folderName) async {
-                                        await widget.deleteFolder(folderName);
-                                        expanded.value = false;
-                                      },
-                                      isFolderEmpty: widget.isFolderEmpty,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                switch (widget.cardType) {
-                  .backFolder => const Icon(Icons.arrow_back),
-                  .newFolder => Text(t.home.newFolder.newFolder),
-                  .realFolder => Text(widget.folderName!),
-                },
-              ],
-            ),
-          ),
+      sliver: SliverLayoutBuilder(
+        builder: (context, constraints) => SliverAlignedGrid.count(
+          crossAxisCount: max(2, constraints.crossAxisExtent ~/ 170),
+          mainAxisSpacing: 20,
+          crossAxisSpacing: 8,
+          itemCount: tiles.length,
+          itemBuilder: (context, index) => tiles[index](),
         ),
       ),
     );
   }
 }
-
-enum _FolderCardType { backFolder, newFolder, realFolder }

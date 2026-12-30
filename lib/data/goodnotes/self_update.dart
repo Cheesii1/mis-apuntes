@@ -70,18 +70,32 @@ abstract class GnSelfUpdate {
     TargetPlatform? platform,
   }) async {
     if (installed <= 0) return null;
-    platform ??= defaultTargetPlatform;
     try {
-      final response = client == null
-          ? await http.get(_latest)
-          : await client.get(_latest);
-      if (response.statusCode != 200) return null;
-      final release = parse(response.body, platform);
-      return release != null && release.build > installed ? release : null;
+      return await lookForNewer(
+        client: client,
+        installed: installed,
+        platform: platform,
+      );
     } catch (e) {
       log.info('Could not look for updates: $e');
       return null;
     }
+  }
+
+  /// Like [check], but throws if it could not be looked up.
+  static Future<GnRelease?> lookForNewer({
+    http.Client? client,
+    int installed = installedBuild,
+    TargetPlatform? platform,
+  }) async {
+    final response = client == null
+        ? await http.get(_latest)
+        : await client.get(_latest);
+    if (response.statusCode != 200) {
+      throw HttpException('HTTP ${response.statusCode}');
+    }
+    final release = parse(response.body, platform ?? defaultTargetPlatform);
+    return release != null && release.build > installed ? release : null;
   }
 
   /// Downloads the installer of [release], calling [onProgress] with 0 to 1.

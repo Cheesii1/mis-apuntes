@@ -20,6 +20,14 @@ abstract class GnOpenTabs {
     ];
   }
 
+  /// Keeps the tabs of the documents inside a folder that moved.
+  static void moveFolder(String from, String to) {
+    stows.gnOpenTabs.value = [
+      for (final path in paths)
+        path.startsWith('$from/') ? to + path.substring(from.length) : path,
+    ];
+  }
+
   /// Returns the tab to show instead, if any is left.
   static String? close(String path) {
     final index = paths.indexOf(path);

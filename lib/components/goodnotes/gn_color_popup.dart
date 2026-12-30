@@ -26,6 +26,7 @@ Future<Color?> showGnColorPopup(
   BuildContext context, {
   required String title,
   required Color current,
+  List<Color> presets = gnColorPresets,
 }) => showDialog<Color>(
   context: context,
   barrierColor: Colors.black12,
@@ -36,7 +37,7 @@ Future<Color?> showGnColorPopup(
       insetPadding: const .fromLTRB(16, 120, 16, 16),
       child: SizedBox(
         width: 320,
-        child: GnColorPopup(title: title, current: current),
+        child: GnColorPopup(title: title, current: current, presets: presets),
       ),
     ),
   ),
@@ -44,10 +45,16 @@ Future<Color?> showGnColorPopup(
 
 /// Goodnotes-like palette with a wheel for any other color.
 class GnColorPopup extends StatefulWidget {
-  const new({super.key, required this.title, required this.current});
+  const new({
+    super.key,
+    required this.title,
+    required this.current,
+    this.presets = gnColorPresets,
+  });
 
   final String title;
   final Color current;
+  final List<Color> presets;
 
   @override
   State<GnColorPopup> createState() => _GnColorPopupState();
@@ -95,7 +102,7 @@ class _GnColorPopupState extends State<GnColorPopup> {
               spacing: 12,
               runSpacing: 12,
               children: [
-                for (final (index, color) in gnColorPresets.indexed)
+                for (final (index, color) in widget.presets.indexed)
                   InkResponse(
                     key: Key('gn-preset-$index'),
                     onTap: () => Navigator.of(context).pop(color),

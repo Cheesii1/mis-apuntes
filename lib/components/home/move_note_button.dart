@@ -170,8 +170,9 @@ class _MoveNoteDialogState extends State<_MoveNoteDialog> {
                 shrinkWrap: true,
                 slivers: [
                   GridFolders(
+                    path: currentFolder,
                     isAtRoot: currentFolder == '/',
-                    crossAxisCount: 3,
+                    onMoved: findChildrenOfCurrentFolder,
                     onTap: (String folder) {
                       setState(() {
                         if (folder == '..') {

@@ -153,10 +153,36 @@ class _BrowsePageState extends State<BrowsePage> {
           SliverToBoxAdapter(
             child: PathComponents(path, onPathComponentTap: onPathComponentTap),
           ),
+          if (path?.isNotEmpty ?? false)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const .symmetric(horizontal: 12),
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    IconButton(
+                      tooltip: t.home.backFolder,
+                      onPressed: () => onDirectoryTap('..'),
+                      icon: const Icon(Icons.arrow_back),
+                    ),
+                    Expanded(
+                      child: Text(
+                        p.basename(path!),
+                        maxLines: 1,
+                        overflow: .ellipsis,
+                        style: TextTheme.of(context).headlineSmall,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           const SliverPadding(padding: .only(bottom: 16)),
           GridFolders(
+            path: path ?? '',
             isAtRoot: path?.isEmpty ?? true,
-            crossAxisCount: crossAxisCount,
+            showNavigationCards: false,
+            onMoved: findChildrenOfPath,
             onTap: onDirectoryTap,
             createFolder: createFolder,
             doesFolderExist: (String folderName) {
@@ -211,6 +237,9 @@ class _BrowsePageState extends State<BrowsePage> {
       floatingActionButton: NewNoteButton(
         cupertino: platform.isCupertino,
         path: path,
+        createFolder: createFolder,
+        doesFolderExist: (folderName) =>
+            children?.directories.contains(folderName) ?? false,
       ),
       persistentFooterButtons: selectedFiles.value.isEmpty
           ? null
