@@ -15,7 +15,6 @@ import 'package:saber/components/home/rename_note_button.dart';
 import 'package:saber/components/home/syncing_button.dart';
 import 'package:saber/components/home/welcome.dart';
 import 'package:saber/components/home/page_title.dart';
-import 'package:saber/components/theming/saber_theme.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/routes.dart';
@@ -111,7 +110,6 @@ class _RecentPageState extends State<RecentPage> {
 
   @override
   Widget build(BuildContext context) {
-    final platform = Theme.of(context).platform;
     final crossAxisCount = MediaQuery.sizeOf(context).width ~/ 300 + 1;
     useListenable(stows.homeLayout);
 
@@ -123,6 +121,7 @@ class _RecentPageState extends State<RecentPage> {
             toolbarHeight: GnPageTitle.height,
             title: GnPageTitle(t.home.titles.home),
             actions: const [
+              NewNoteButton(),
               HomeLayoutButton(),
               SyncingButton(),
               SizedBox(width: 8),
@@ -133,8 +132,8 @@ class _RecentPageState extends State<RecentPage> {
           ] else ...[
             SliverSafeArea(
               minimum: const .only(
-                // Allow space for the FloatingActionButton
-                bottom: 70,
+                // room under the last row
+                bottom: 24,
               ),
               sliver: MasonryFiles(
                 crossAxisCount: crossAxisCount,
@@ -145,7 +144,6 @@ class _RecentPageState extends State<RecentPage> {
           ],
         ],
       ),
-      floatingActionButton: NewNoteButton(cupertino: platform.isCupertino),
       persistentFooterButtons: selectedFiles.value.isEmpty
           ? null
           : [

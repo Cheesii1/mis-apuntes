@@ -1,12 +1,13 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/goodnotes/gn_fade_transitions.dart';
 import 'package:saber/data/constants.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:sbn/font_fallbacks.dart';
 import 'package:yaru/yaru.dart';
 
 abstract class SaberTheme {
-  /// Ballpoint blue: the accent of Mis apuntes, unless the user picks one.
+  /// Ballpoint blue: the accent of the app, unless the user picks one.
   static const defaultSeed = Color(0xFF2456E6);
 
   static ThemeData createTheme(
@@ -20,6 +21,13 @@ abstract class SaberTheme {
       colorScheme: colorScheme,
       textTheme: _Components.textTheme(platform, colorScheme),
       platform: platform,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: GnFadeTransitions(),
+          TargetPlatform.windows: GnFadeTransitions(),
+          TargetPlatform.linux: GnFadeTransitions(),
+        },
+      ),
       progressIndicatorTheme: _Components.progressIndicatorTheme,
       cardColor: colorScheme.surface,
       cardTheme: _Components.cardTheme(colorScheme),

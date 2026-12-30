@@ -28,11 +28,7 @@ void main() {
   int pieces(Stroke stroke) => stroke.highQualityPath.computeMetrics().length;
 
   test('a dashed line has ink at both ends and gaps in between', () {
-    final dashes = gnDashes(
-      [Offset.zero, const Offset(100, 0)],
-      4,
-      .dashed,
-    );
+    final dashes = gnDashes([Offset.zero, const Offset(100, 0)], 4, .dashed);
     final path = Path();
     for (final dash in dashes) {
       path.addPolygon(dash, true);

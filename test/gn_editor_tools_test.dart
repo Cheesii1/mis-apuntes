@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:golden_screenshot/golden_screenshot.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/canvas/_circle_stroke.dart';
 import 'package:saber/components/canvas/_rectangle_stroke.dart';
 import 'package:saber/components/goodnotes/gn_color_popup.dart';
 import 'package:saber/components/goodnotes/gn_pen_popup.dart';
@@ -64,6 +65,7 @@ void main() {
     EditorState state,
     List<Offset> corners, {
     Duration hold = Duration.zero,
+    List<Offset> thenTo = const [],
   }) async {
     final path = [
       for (var i = 1; i < corners.length; i++)
@@ -79,6 +81,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 8));
     }
     await tester.pump(hold);
+    for (final point in thenTo) {
+      await gesture.moveTo(onScreen(state, point.dx, point.dy));
+      await tester.pump(const Duration(milliseconds: 8));
+    }
     await gesture.up();
     await tester.pump(const Duration(milliseconds: 100));
   }
@@ -99,6 +105,47 @@ void main() {
     await draw(tester, state, rectangle, hold: const Duration(seconds: 1));
 
     expect(pageOf(state).strokes.single, isA<RectangleStroke>());
+  });
+
+  testGoldens('before lifting the pen the held shape can be resized', (
+    tester,
+  ) async {
+    final state = await openEditor(tester);
+
+    // held near the top left corner, which is then pulled out
+    await draw(
+      tester,
+      state,
+      rectangle,
+      hold: const Duration(seconds: 1),
+      thenTo: const [Offset(150, 155), Offset(100, 105)],
+    );
+
+    final rect = (pageOf(state).strokes.single as RectangleStroke).rect;
+    expect(rect.left, closeTo(100, 3));
+    expect(rect.top, closeTo(100, 3));
+    expect(rect.right, closeTo(600, 3));
+    expect(rect.bottom, closeTo(500, 3));
+  });
+
+  testGoldens('a pen that rests, trembling, still gets its circle', (
+    tester,
+  ) async {
+    final state = await openEditor(tester);
+    final circle = [
+      for (var i = 0; i <= 40; i++)
+        const Offset(400, 400) + Offset.fromDirection(i / 40 * 6.4, 150),
+    ];
+    await draw(
+      tester,
+      state,
+      circle,
+      thenTo: [
+        for (var i = 0; i < 150; i++) circle.last + Offset(i % 3 - 1, i % 2),
+      ],
+    );
+
+    expect(pageOf(state).strokes.single, isA<CircleStroke>());
   });
 
   testGoldens('a figure is straightened on lifting the pen', (tester) async {
@@ -156,10 +203,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Punteada'));
     await tester.pumpAndSettle();
-    expect(
-      GnPenSizes.lineStyle(state.currentTool as Pen),
-      GnLineStyle.dotted,
-    );
+    expect(GnPenSizes.lineStyle(state.currentTool as Pen), GnLineStyle.dotted);
     // the other pens keep their own
     expect(GnPenSizes.lineStyle(Pen.fountainPen()), GnLineStyle.solid);
   });

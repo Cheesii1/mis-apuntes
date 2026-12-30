@@ -90,10 +90,10 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.misapuntes" "\0"
-            VALUE "FileDescription", "Mis apuntes" "\0"
+            VALUE "FileDescription", "Borrón" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "misapuntes" "\0"
-            VALUE "LegalCopyright", "Saber  Copyright (C) 2022  Adil Hanney." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2022 Adil Hanney y colaboradores. GPL-3.0." "\0"
             VALUE "OriginalFilename", "misapuntes.exe" "\0"
             VALUE "ProductName", "Mis apuntes" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"

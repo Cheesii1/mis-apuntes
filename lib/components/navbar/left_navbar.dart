@@ -1,5 +1,6 @@
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/data/app_name.dart';
 import 'package:saber/components/files/file_tree.dart';
 import 'package:saber/data/routes.dart';
 
@@ -78,7 +79,7 @@ class const _Brand({required final bool extended}) extends StatelessWidget {
           logo,
           Expanded(
             child: Text(
-              'Mis apuntes',
+              appName,
               maxLines: 1,
               overflow: .ellipsis,
               style: TextTheme.of(context).titleMedium

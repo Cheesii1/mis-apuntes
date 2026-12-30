@@ -18,7 +18,6 @@ import 'package:saber/components/home/rename_note_button.dart';
 import 'package:saber/components/home/sort_button.dart';
 import 'package:saber/components/home/syncing_button.dart';
 import 'package:saber/components/home/page_title.dart';
-import 'package:saber/components/theming/saber_theme.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/routes.dart';
@@ -132,7 +131,6 @@ class _BrowsePageState extends State<BrowsePage> {
 
   @override
   Widget build(BuildContext context) {
-    final platform = Theme.of(context).platform;
     final crossAxisCount = MediaQuery.sizeOf(context).width ~/ 300 + 1;
     useListenable(stows.homeLayout);
     useOnListenableChange(stows.browseSortMetric, findChildrenOfPath);
@@ -144,11 +142,17 @@ class _BrowsePageState extends State<BrowsePage> {
             pinned: true,
             toolbarHeight: GnPageTitle.height,
             title: GnPageTitle(t.home.titles.browse),
-            actions: const [
-              BrowseSortButton(),
-              HomeLayoutButton(),
-              SyncingButton(),
-              SizedBox(width: 8),
+            actions: [
+              NewNoteButton(
+                path: path,
+                createFolder: createFolder,
+                doesFolderExist: (folderName) =>
+                    children?.directories.contains(folderName) ?? false,
+              ),
+              const BrowseSortButton(),
+              const HomeLayoutButton(),
+              const SyncingButton(),
+              const SizedBox(width: 8),
             ],
           ),
           SliverToBoxAdapter(
@@ -220,8 +224,8 @@ class _BrowsePageState extends State<BrowsePage> {
               top: false,
               minimum: const .only(
                 top: 8,
-                // Allow space for the FloatingActionButton
-                bottom: 70,
+                // room under the last row
+                bottom: 24,
               ),
               sliver: MasonryFiles(
                 crossAxisCount: crossAxisCount,
@@ -234,13 +238,6 @@ class _BrowsePageState extends State<BrowsePage> {
             ),
           ],
         ],
-      ),
-      floatingActionButton: NewNoteButton(
-        cupertino: platform.isCupertino,
-        path: path,
-        createFolder: createFolder,
-        doesFolderExist: (folderName) =>
-            children?.directories.contains(folderName) ?? false,
       ),
       persistentFooterButtons: selectedFiles.value.isEmpty
           ? null

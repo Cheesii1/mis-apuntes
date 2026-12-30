@@ -82,7 +82,7 @@ class EncLoginStep extends HookWidget {
             style: textTheme.headlineSmall,
           ),
           const SizedBox(height: 4),
-          Text(t.login.encLoginStep.newToSaber),
+          Text(t.login.encLoginStep.newToApp),
           const SizedBox(height: 16),
           TextField(
             controller: encPasswordController,

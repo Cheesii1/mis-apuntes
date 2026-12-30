@@ -16,6 +16,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
+import 'package:saber/data/goodnotes/open_document.dart';
 import 'package:saber/components/canvas/_asset_cache.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/canvas.dart';
@@ -69,17 +70,24 @@ import 'package:super_clipboard/super_clipboard.dart';
 class const _PhotoInfo(final Uint8List bytes, final String extension);
 
 class Editor extends StatefulWidget {
-  new({super.key, String? path, this.customTitle, this.pdfPath})
+  new({super.key, String? path, this.customTitle, this.pdfPath, this.imagePath})
     : initialPath = path != null
           ? Future.value(path)
           : FileManager.newFilePath('/'),
+      knownPath = path,
       needsNaming = path == null;
+
+  /// The path of the document, if it was known from the start.
+  final String? knownPath;
 
   final Future<String> initialPath;
   final bool needsNaming;
 
   final String? customTitle;
   final String? pdfPath;
+
+  /// A picture to start a new note with.
+  final String? imagePath;
 
   /// The file extension used by the app.
   /// Files with this extension are
@@ -182,7 +190,7 @@ class EditorState extends State<Editor> implements GnSelectionActions {
   void _straightenHeldStroke() {
     final stroke = Pen.currentStroke, index = dragPageIndex;
     if (!mounted || stroke == null || index == null) return;
-    if (!_hold.snap(stroke)) return;
+    if (!_hold.snap(stroke, pen: previousPosition)) return;
     HapticFeedback.selectionClick();
     coreInfo.pages[index].redrawStrokes();
   }
@@ -213,13 +221,48 @@ class EditorState extends State<Editor> implements GnSelectionActions {
     // the selection is shared: don't bring one along from another document
     Select.currentSelect.unselect();
 
+    // the whiteboard is part of the home screen, not a document of its own
+    if (widget.customTitle == null) onScreen = this;
+
     _initAsync();
     _assignKeybindings();
 
     super.initState();
   }
 
+  /// The editor the user is in, if any.
+  static EditorState? onScreen;
+
+  final _loading = Completer<void>();
+
+  /// Shows another document instead of this one, which is saved first.
+  Future<void> showDocument(GnDocument document) async {
+    // a PDF being imported has to get in before it can be saved
+    await _loading.future;
+    if (!mounted || document.path == coreInfo.filePath) return;
+    await saveToFile();
+    if (!mounted) return;
+    final mine = ModalRoute.of(context);
+    Navigator.of(context).popUntil((route) => route == mine);
+    _replace(GnOpenDocument.routeOf(document), document);
+  }
+
   void _initAsync() async {
+    try {
+      await _load();
+    } finally {
+      _loading.complete();
+    }
+  }
+
+  Future<void> _load() async {
+    // its tab is highlighted from the first frame, while the document loads
+    if (widget.knownPath case final path?
+        when GnOpenTabs.paths.contains(path)) {
+      _tabPath = path;
+      filenameTextEditingController.text = p.basename(path);
+    }
+
     final filePath = await widget.initialPath;
     filenameTextEditingController.text = p.basename(filePath);
 
@@ -235,6 +278,11 @@ class EditorState extends State<Editor> implements GnSelectionActions {
     if (widget.pdfPath != null) {
       await importPdfFromFilePath(widget.pdfPath!);
     }
+    if (widget.imagePath case final image?) {
+      final bytes = await File(image).readAsBytes();
+      if (!mounted) return;
+      await _pickPhotos([_PhotoInfo(bytes, p.extension(image))]);
+    }
   }
 
   Future _loadCoreInfo(String filePath) async {
@@ -245,6 +293,9 @@ class EditorState extends State<Editor> implements GnSelectionActions {
     if (mounted && filePath != Whiteboard.filePath) {
       _tabPath = coreInfo.filePath;
       GnOpenTabs.open(_tabPath);
+      if (!FileManager.doesFileExist(_tabPath + Editor.extension)) {
+        GnOpenTabs.blank.add(_tabPath);
+      }
     }
 
     for (int pageIndex = 0; pageIndex < coreInfo.pages.length; pageIndex++) {
@@ -714,7 +765,7 @@ class EditorState extends State<Editor> implements GnSelectionActions {
         (currentTool as Pen).onDragUpdate(position, currentPressure);
         _hold.moved(details.focalPoint);
       } else if (Pen.currentStroke case final stroke?) {
-        _hold.dragLineEnd(stroke, position);
+        _hold.resize(stroke, position);
       }
       page.redrawStrokes();
     } else if (currentTool is Eraser && (currentTool as Eraser).partial) {
@@ -1877,7 +1928,7 @@ class EditorState extends State<Editor> implements GnSelectionActions {
   var _tabPath = '';
 
   Future<void> _openTab(String path) async {
-    if (!await FileManager.doesFileExist(path + Editor.extension)) {
+    if (GnOpenTabs.isGone(path)) {
       GnOpenTabs.close(path);
       return;
     }
@@ -1916,14 +1967,17 @@ class EditorState extends State<Editor> implements GnSelectionActions {
   }
 
   /// Shows another document in place of this one.
-  void _replaceWith(String path) {
-    final route = RoutePaths.editFilePath(path);
+  void _replaceWith(String path) =>
+      _replace(RoutePaths.editFilePath(path), (path: path, pdfPath: null));
+
+  void _replace(String route, GnDocument document) {
     if (ModalRoute.of(context)?.settings is Page) {
       context.pushReplacement(route);
     } else {
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
-          builder: (context) => Editor(path: path),
+          builder: (context) =>
+              Editor(path: document.path, pdfPath: document.pdfPath),
           settings: RouteSettings(name: route),
         ),
       );
@@ -2715,6 +2769,7 @@ class EditorState extends State<Editor> implements GnSelectionActions {
 
   @override
   void dispose() {
+    if (onScreen == this) onScreen = null;
     unawaited(_cleanUpAsync());
 
     DynamicMaterialApp.removeFullscreenListener(_setState);

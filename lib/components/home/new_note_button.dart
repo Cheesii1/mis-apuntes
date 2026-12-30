@@ -1,5 +1,6 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,151 +11,168 @@ import 'package:saber/data/routes.dart';
 import 'package:saber/i18n/strings.g.dart';
 import 'package:saber/pages/editor/editor.dart';
 
-class NewNoteButton extends StatefulWidget {
+/// The "New" button on top of the home screens, with its list of things to
+/// make, as in Goodnotes.
+class NewNoteButton extends StatelessWidget {
   const new({
     super.key,
-    required this.cupertino,
     this.path,
     this.createFolder,
     this.doesFolderExist,
+    this.pickImage = _pickImage,
   });
 
-  final bool cupertino;
+  /// The folder on screen.
   final String? path;
 
-  /// With both of these, the button can also make folders.
+  /// The folder screen makes folders itself, to show them at once.
   final void Function(String)? createFolder;
   final bool Function(String)? doesFolderExist;
 
-  @override
-  State<NewNoteButton> createState() => _NewNoteButtonState();
-}
+  /// Returns the path of the chosen picture.
+  final Future<String?> Function() pickImage;
 
-class _NewNoteButtonState extends State<NewNoteButton> {
-  final ValueNotifier<bool> isDialOpen = ValueNotifier(false);
+  static Future<String?> _pickImage() async =>
+      (await FilePicker.pickFile(type: FileType.image))?.path;
+
+  Future<String> _newPath() => FileManager.newFilePath('${path ?? ''}/');
+
+  Future<void> _notebook(BuildContext context) async {
+    final note = await showGnNewNoteDialog(context);
+    if (note == null) return;
+    final filePath = await note.create(path ?? '');
+    if (!context.mounted) return;
+    unawaited(context.push(RoutePaths.editFilePath(filePath)));
+  }
+
+  Future<void> _quickNote(BuildContext context) async {
+    if (path == null) {
+      unawaited(context.push(RoutePaths.edit));
+      return;
+    }
+    final filePath = await _newPath();
+    if (!context.mounted) return;
+    unawaited(context.push(RoutePaths.editFilePath(filePath)));
+  }
+
+  Future<void> _image(BuildContext context) async {
+    final image = await pickImage();
+    if (image == null) return;
+    final filePath = await _newPath();
+    if (!context.mounted) return;
+    unawaited(context.push(RoutePaths.editImportImage(filePath, image)));
+  }
+
+  Future<void> _folder(BuildContext context) => showDialog(
+    context: context,
+    builder: (dialogContext) => NewFolderDialog(
+      createFolder:
+          createFolder ??
+          (name) async {
+            await FileManager.createFolder('${path ?? ''}/$name');
+            // shows the folder that was just made
+            if (context.mounted) {
+              context.go(HomeRoutes.browseFilePath(path ?? '/'));
+            }
+          },
+      doesFolderExist:
+          doesFolderExist ??
+          (name) => FileManager.doesDirectoryExist('${path ?? ''}/$name'),
+    ),
+  );
+
+  Future<void> _import(BuildContext context) async {
+    final file = await FilePicker.pickFile(type: FileType.any);
+    final filePath = file?.path;
+    if (file == null || filePath == null) return;
+    final lower = filePath.toLowerCase();
+
+    if (lower.endsWith('.sbn') ||
+        lower.endsWith('.sbn2') ||
+        lower.endsWith('.sba')) {
+      final imported = await FileManager.importFile(filePath, '${path ?? ''}/');
+      if (imported == null || !context.mounted) return;
+      unawaited(context.push(RoutePaths.editFilePath(imported)));
+    } else if (lower.endsWith('.pdf')) {
+      if (!Editor.canRasterPdf) return;
+      final name = file.name.substring(0, file.name.length - '.pdf'.length);
+      final notePath = await FileManager.suffixFilePathToMakeItUnique(
+        '${path ?? ''}/$name',
+      );
+      if (!context.mounted) return;
+      unawaited(context.push(RoutePaths.editImportPdf(notePath, filePath)));
+    } else if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.home.invalidFormat)));
+    }
+  }
+
+  Widget _entry(String name, IconData icon, String label, VoidCallback onTap) =>
+      MenuItemButton(
+        key: Key('gn-new-$name'),
+        style: const ButtonStyle(
+          minimumSize: WidgetStatePropertyAll(Size(220, 48)),
+        ),
+        leadingIcon: Icon(icon),
+        onPressed: onTap,
+        child: Text(label),
+      );
 
   @override
   Widget build(BuildContext context) {
-    const materialBorderRadius = BorderRadius.all(.circular(16));
-    return SpeedDial(
-      spacing: 3,
-      mini: true,
-      openCloseDial: isDialOpen,
-      childPadding: const .all(5),
-      spaceBetweenChildren: 4,
-      switchLabelPosition: Directionality.of(context) == .rtl,
-      shape: widget.cupertino
-          ? const CircleBorder()
-          : const RoundedRectangleBorder(borderRadius: materialBorderRadius),
-      dialRoot: (context, open, toggleChildren) {
-        final colors = ColorScheme.of(context);
-        return Tooltip(
-          message: t.home.tooltips.newNote,
-          child: FilledButton.icon(
-            onPressed: toggleChildren,
-            icon: const Icon(Symbols.add_rounded, size: 22, weight: 500),
-            label: const Text('Nueva'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 52),
-              padding: const .symmetric(horizontal: 22),
-              elevation: 3,
-              shadowColor: colors.primary,
-              shape: const RoundedRectangleBorder(
-                borderRadius: materialBorderRadius,
-              ),
-              textStyle: TextTheme.of(context).labelLarge
-                  ?.copyWith(fontSize: 15, fontWeight: .w600),
-            ),
-          ),
-        );
-      },
-      children: [
-        if (widget.createFolder != null && widget.doesFolderExist != null)
-          SpeedDialChild(
-            child: const Icon(Symbols.create_new_folder_rounded),
-            label: 'Carpeta',
-            onTap: () => showDialog(
-              context: context,
-              builder: (context) => NewFolderDialog(
-                createFolder: widget.createFolder!,
-                doesFolderExist: widget.doesFolderExist!,
-              ),
-            ),
-          ),
-        SpeedDialChild(
-          child: const Icon(Symbols.menu_book_rounded),
-          label: 'Bloc de notas',
-          onTap: () async {
-            final note = await showGnNewNoteDialog(context);
-            if (note == null) return;
-            final path = await note.create(widget.path ?? '');
-            if (!context.mounted) return;
-            context.push(RoutePaths.editFilePath(path));
-          },
+    final compact = MediaQuery.sizeOf(context).width < 500;
+    return MenuAnchor(
+      alignmentOffset: const Offset(0, 4),
+      menuChildren: [
+        _entry(
+          'notebook',
+          Symbols.menu_book_rounded,
+          'Bloc de notas',
+          () => _notebook(context),
         ),
-        SpeedDialChild(
-          child: const Icon(Symbols.edit_rounded),
-          label: 'Nota rápida',
-          onTap: () async {
-            if (widget.path == null) {
-              context.push(RoutePaths.edit);
-            } else {
-              final newFilePath = await FileManager.newFilePath(
-                '${widget.path}/',
-              );
-              if (!context.mounted) return;
-              context.push(RoutePaths.editFilePath(newFilePath));
-            }
-          },
+        _entry(
+          'quick',
+          Symbols.edit_square_rounded,
+          'Nota rápida',
+          () => _quickNote(context),
         ),
-        SpeedDialChild(
-          child: const Icon(Symbols.upload_file_rounded),
-          label: t.home.create.importNote,
-          onTap: () async {
-            final file = await FilePicker.pickFile(type: FileType.any);
-            if (file == null) return;
-
-            final filePath = file.path;
-            final fileName = file.name;
-            if (filePath == null) return;
-
-            if (filePath.toLowerCase().endsWith('.sbn') ||
-                filePath.toLowerCase().endsWith('.sbn2') ||
-                filePath.toLowerCase().endsWith('.sba')) {
-              final path = await FileManager.importFile(
-                filePath,
-                '${widget.path ?? ''}/',
-              );
-              if (path == null) return;
-              if (!context.mounted) return;
-
-              context.push(RoutePaths.editFilePath(path));
-            } else if (filePath.toLowerCase().endsWith('.pdf')) {
-              if (!Editor.canRasterPdf) return;
-              if (!mounted) return;
-
-              final fileNameWithoutExtension = fileName.substring(
-                0,
-                fileName.length - '.pdf'.length,
-              );
-              final sbnFilePath =
-                  await FileManager.suffixFilePathToMakeItUnique(
-                    '${widget.path ?? ''}/$fileNameWithoutExtension',
-                  );
-              if (!context.mounted) return;
-
-              context.push(RoutePaths.editImportPdf(sbnFilePath, filePath));
-            } else {
-              if (context.mounted) {
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text(t.home.invalidFormat)));
-              }
-              throw 'Invalid file type';
-            }
-          },
+        _entry('image', Symbols.image_rounded, 'Imagen', () => _image(context)),
+        _entry(
+          'folder',
+          Symbols.folder_rounded,
+          'Carpeta',
+          () => _folder(context),
+        ),
+        const Divider(height: 8),
+        _entry(
+          'import',
+          Symbols.download_rounded,
+          'Importar',
+          () => _import(context),
         ),
       ],
+      builder: (context, controller, _) => Padding(
+        padding: const .symmetric(horizontal: 4),
+        child: FilledButton(
+          key: const Key('gn-new'),
+          onPressed: () =>
+              controller.isOpen ? controller.close() : controller.open(),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(0, 40),
+            padding: .symmetric(horizontal: compact ? 10 : 18),
+            shape: const StadiumBorder(),
+          ),
+          child: Row(
+            mainAxisSize: .min,
+            spacing: 6,
+            children: [
+              const Icon(Symbols.add_rounded, size: 20, weight: 600),
+              if (!compact) const Text('Nuevo'),
+              const Icon(Symbols.keyboard_arrow_down_rounded, size: 18),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

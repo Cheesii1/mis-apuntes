@@ -118,7 +118,7 @@ class _Translations$settings$ko extends Translations$settings$en {
 	];
 	@override late final _Translations$settings$reset$ko reset = _Translations$settings$reset$ko._(_root);
 	@override String get resyncEverything => '전부 재동기화';
-	@override String get openDataDir => 'Saber 폴더 열기';
+	@override String get openDataDir => 'Borrón 폴더 열기';
 	@override late final _Translations$settings$customDataDir$ko customDataDir = _Translations$settings$customDataDir$ko._(_root);
 	@override String get autosaveDisabled => '안함';
 	@override String get shapeRecognitionDisabled => '안함';
@@ -408,7 +408,7 @@ class _Translations$sentry$consent$ko extends Translations$sentry$consent$en {
 	final TranslationsKo _root; // ignore: unused_field
 
 	// Translations
-	@override String get title => 'Saber 개선을 도우시겠습니까?';
+	@override String get title => 'Borrón 개선을 도우시겠습니까?';
 	@override late final _Translations$sentry$consent$description$ko description = _Translations$sentry$consent$description$ko._(_root);
 	@override late final _Translations$sentry$consent$answers$ko answers = _Translations$sentry$consent$answers$ko._(_root);
 }
@@ -440,7 +440,7 @@ class _Translations$settings$prefLabels$ko extends Translations$settings$prefLab
 	@override String get layoutSize => '레이아웃 종류';
 	@override String get customAccentColor => '강조색상 설정';
 	@override String get hyperlegibleFont => 'Atkinson Hyperlegible 글꼴';
-	@override String get shouldCheckForUpdates => 'Saber 업데이트 확인';
+	@override String get shouldCheckForUpdates => 'Borrón 업데이트 확인';
 	@override String get shouldAlwaysAlertForUpdates => '더 빠른 업데이트';
 	@override String get allowInsecureConnections => '비보안 연결 허용';
 	@override String get editorToolbarAlignment => '툴바 위치';
@@ -459,7 +459,7 @@ class _Translations$settings$prefLabels$ko extends Translations$settings$prefLab
 	@override String get autosave => '자동 저장';
 	@override String get shapeRecognitionDelay => '모양인식 지연시간';
 	@override String get autoStraightenLines => '자동으로 직선화';
-	@override String get customDataDir => '사용자 지정 Saber 폴더';
+	@override String get customDataDir => '사용자 지정 Borrón 폴더';
 	@override String get sentry => '오류보고';
 }
 
@@ -471,7 +471,7 @@ class _Translations$settings$prefDescriptions$ko extends Translations$settings$p
 
 	// Translations
 	@override String get hyperlegibleFont => '저시력자를 위한 가독성 글꼴 사용';
-	@override String get allowInsecureConnections => '(추천하지 않음) Saber가 자체/비신뢰 인증서 서버에 연결합니다';
+	@override String get allowInsecureConnections => '(추천하지 않음) Borrón가 자체/비신뢰 인증서 서버에 연결합니다';
 	@override String get preferGreyscale => '전자잉크(E-Ink) 디스플레이용 설정';
 	@override String get autoClearWhiteboardOnExit => '어플 종료 시 자동으로 화이트보드를 지웁니다';
 	@override String get disableEraserAfterUse => '지우개 사용 종료 후 펜으로 자동 전환합니다';
@@ -582,10 +582,8 @@ class _Translations$login$ncLoginStep$ko extends Translations$login$ncLoginStep$
 
 	// Translations
 	@override String get whereToStoreData => '데이터가 어디에 저장될지 선택하세요:';
-	@override String get saberNcServer => 'Saber의 Nextcloud 서버';
 	@override String get otherNcServer => '다른 Nextcloud 서버';
 	@override String get serverUrl => '서버 URL';
-	@override String get loginWithSaber => 'Saber로 로그인';
 	@override String get loginWithNextcloud => 'Nextcloud로 로그인';
 	@override late final _Translations$login$ncLoginStep$loginFlow$ko loginFlow = _Translations$login$ncLoginStep$loginFlow$ko._(_root);
 }
@@ -598,7 +596,7 @@ class _Translations$login$encLoginStep$ko extends Translations$login$encLoginSte
 
 	// Translations
 	@override String get enterEncPassword => '데이터를 보호하기 위해, 암호화 비밀번호를 입력하세요:';
-	@override String get newToSaber => 'Saber가 처음이신가요? 새 암호화 비밀번호를 입력하세요.';
+	@override String get newToApp => 'Borrón가 처음이신가요? 새 암호화 비밀번호를 입력하세요.';
 	@override String get encPassword => '암호화 비밀번호';
 	@override String get encFaqTitle => '자주 묻는 질문';
 	@override String get wrongEncPassword => '입력한 비밀번호로 복호화에 실패했습니다. 다시 입력해 주세요.';
@@ -640,7 +638,7 @@ class _Translations$profile$faq$1$ko extends Translations$profile$faq$1$en {
 
 	// Translations
 	@override String get q => 'Nextcloud 비밀번호를 어떻게 변경하나요?';
-	@override String get a => '서버 웹사이트로 이동하여 로그인하세요. 그런 다음 설정 > 보안 > 비밀번호 변경으로 이동합니다. 비밀번호를 변경한 후 Saber에서 로그아웃했다가 다시 로그인해야 합니다.';
+	@override String get a => '서버 웹사이트로 이동하여 로그인하세요. 그런 다음 설정 > 보안 > 비밀번호 변경으로 이동합니다. 비밀번호를 변경한 후 Borrón에서 로그아웃했다가 다시 로그인해야 합니다.';
 }
 
 // Path: profile.faq.2
@@ -651,7 +649,7 @@ class _Translations$profile$faq$2$ko extends Translations$profile$faq$2$en {
 
 	// Translations
 	@override String get q => '암호화 비밀번호를 변경하려면 어떻게 해야 하나요?';
-	@override String get a => '0. 동기화가 완료되었는지 확인하세요(홈 화면에서 동기화 진행 상황을 확인하세요).\n1. Saber에서 로그아웃합니다.\n2. 서버 웹사이트로 이동하여 \'Saber\' 폴더를 삭제합니다. 이렇게 하면 서버의 모든 노트가 삭제됩니다.\n3. Saber에 다시 로그인합니다. 로그인할 때 새 암호화 비밀번호를 선택할 수 있습니다.\n4. 다른 기기에서도 Saber에서 로그아웃했다가 다시 로그인하는 것을 잊지 마세요.';
+	@override String get a => '0. 동기화가 완료되었는지 확인하세요(홈 화면에서 동기화 진행 상황을 확인하세요).\n1. Borrón에서 로그아웃합니다.\n2. 서버 웹사이트로 이동하여 \'Saber\' 폴더를 삭제합니다. 이렇게 하면 서버의 모든 노트가 삭제됩니다.\n3. Borrón에 다시 로그인합니다. 로그인할 때 새 암호화 비밀번호를 선택할 수 있습니다.\n4. 다른 기기에서도 Borrón에서 로그아웃했다가 다시 로그인하는 것을 잊지 마세요.';
 }
 
 // Path: profile.faq.3
@@ -662,7 +660,7 @@ class _Translations$profile$faq$3$ko extends Translations$profile$faq$3$en {
 
 	// Translations
 	@override String get q => '계정을 삭제하려면 어떻게 해야 하나요?';
-	@override String get a => '위의 "${_root.profile.quickLinks.deleteAccount}" 버튼을 탭하고 필요한 경우 로그인하세요.\n공식 Saber 서버를 사용 중인 경우, 1주일의 유예 기간이 지난 후 계정이 삭제됩니다. 이 기간 동안 adilhanney@disroot.org로 연락하여 삭제를 취소할 수 있습니다.\n제3자 서버를 사용하는 경우 계정을 삭제하는 옵션이 없을 수도 있습니다. 자세한 내용은 해당 서버의 개인정보 처리방침을 참조해야 합니다.';
+	@override String get a => '위의 "${_root.profile.quickLinks.deleteAccount}" 버튼을 탭하고 필요한 경우 로그인하세요.\n제3자 서버를 사용하는 경우 계정을 삭제하는 옵션이 없을 수도 있습니다. 자세한 내용은 해당 서버의 개인정보 처리방침을 참조해야 합니다.';
 }
 
 // Path: editor.toolbar
@@ -826,7 +824,7 @@ class _Translations$editor$versionTooNew$ko extends Translations$editor$versionT
 	final TranslationsKo _root; // ignore: unused_field
 
 	// Translations
-	@override String get title => '이 노트는 더 새로운 버전의 Saber를 사용하여 편집되었습니다';
+	@override String get title => '이 노트는 더 새로운 버전의 Borrón를 사용하여 편집되었습니다';
 	@override String get subtitle => '이 노트를 편집하면 일부 정보가 손실될 수 있습니다. 무시하고 계속 편집하시겠습니까?';
 	@override String get allowEditing => '편집 허용';
 }
@@ -917,7 +915,7 @@ class _Translations$login$ncLoginStep$loginFlow$ko extends Translations$login$nc
 	final TranslationsKo _root; // ignore: unused_field
 
 	// Translations
-	@override String get pleaseAuthorize => 'Nextcloud 계정에 로그인하기 위해 Saber를 인증해주세요';
+	@override String get pleaseAuthorize => 'Nextcloud 계정에 로그인하기 위해 Borrón를 인증해주세요';
 	@override String get followPrompts => 'Nextcloud 안내에 따라 진행하세요';
 	@override String get browserDidntOpen => '로그인페이지가 열리지 않나요? 여기를 클릭하세요';
 }
@@ -941,7 +939,7 @@ class _Translations$login$encLoginStep$encFaq$1$ko extends Translations$login$en
 
 	// Translations
 	@override String get q => '아직 암호화 비밀번호를 설정하지 않았습니다. 어디서 받을 수 있나요?';
-	@override String get a => '새로운 암호화 비밀번호를 선택하고 위에 입력하세요.\nSaber가 이 비밀번호로부터 암호화 키를 자동으로 생성할 것입니다.';
+	@override String get a => '새로운 암호화 비밀번호를 선택하고 위에 입력하세요.\nBorrón가 이 비밀번호로부터 암호화 키를 자동으로 생성할 것입니다.';
 }
 
 // Path: login.encLoginStep.encFaq.2

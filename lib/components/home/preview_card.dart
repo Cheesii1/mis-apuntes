@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:animations/animations.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/inner_canvas.dart';
@@ -28,6 +28,11 @@ class PreviewCard extends StatefulWidget {
   final bool selected;
   final bool isAnythingSelected;
   final void Function(String, bool) toggleSelection;
+
+  /// Whether writing [written] changes the card of [note]. Its picture is
+  /// written after the note, when the card may not be rebuilt again.
+  static bool concerns(String written, String note) =>
+      written == note || written == '$note${Editor.extension}.p';
 
   @override
   State<PreviewCard> createState() => _PreviewCardState();
@@ -66,7 +71,7 @@ class _PreviewCardState extends State<PreviewCard> {
 
   StreamSubscription? fileWriteSubscription;
   void fileWriteListener(FileOperation event) {
-    if (event.filePath != widget.filePath) return;
+    if (!PreviewCard.concerns(event.filePath, widget.filePath)) return;
     if (event.type == .delete) {
       thumbnail.image = null;
     } else if (event.type == .write) {
@@ -95,10 +100,6 @@ class _PreviewCardState extends State<PreviewCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
-    final transitionDuration = Duration(
-      milliseconds: disableAnimations ? 0 : 300,
-    );
     final invert = theme.brightness == .dark && stows.editorAutoInvert.value;
 
     final borderWidth = MediaQuery.highContrastOf(context)
@@ -111,7 +112,7 @@ class _PreviewCardState extends State<PreviewCard> {
     final Widget card = MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
-        onTap: widget.isAnythingSelected ? _toggleCardSelection : null,
+        onTap: widget.isAnythingSelected ? _toggleCardSelection : _open,
         onSecondaryTap: _toggleCardSelection,
         onLongPress: _toggleCardSelection,
         child: Column(
@@ -236,27 +237,13 @@ class _PreviewCardState extends State<PreviewCard> {
       ),
     );
 
-    return ValueListenableBuilder(
-      valueListenable: expanded,
-      builder: (context, expanded, _) {
-        return OpenContainer(
-          clipBehavior: Clip.none,
-          closedColor: Colors.transparent,
-          closedShape: const RoundedRectangleBorder(
-            borderRadius: .all(.circular(kSaberCardRadius)),
-          ),
-          closedElevation: 0,
-          closedBuilder: (context, action) => card,
-          openColor: colorScheme.surface,
-          openBuilder: (context, action) => Editor(path: widget.filePath),
-          transitionDuration: transitionDuration,
-          routeSettings: RouteSettings(
-            name: RoutePaths.editFilePath(widget.filePath),
-          ),
-          onClosed: (_) => _refreshThumbnailAfterDelay(),
-        );
-      },
-    );
+    return card;
+  }
+
+  /// Opens the note with the same fade as the tabs.
+  Future<void> _open() async {
+    await context.push(RoutePaths.editFilePath(widget.filePath));
+    _refreshThumbnailAfterDelay();
   }
 
   @override

@@ -9,13 +9,15 @@ import 'package:flutter_sharing_intent/model/sharing_file.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as p;
 import 'package:path_to_regexp/path_to_regexp.dart';
 import 'package:pdfrx/pdfrx.dart';
+import 'package:saber/data/app_name.dart';
 import 'package:saber/components/canvas/pencil_shader.dart';
 import 'package:saber/components/theming/dynamic_material_app.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
+import 'package:saber/data/goodnotes/open_document.dart';
+import 'package:saber/data/goodnotes/single_instance.dart';
 import 'package:saber/data/nextcloud/nc_http_overrides.dart';
 import 'package:saber/data/nextcloud/saber_syncer.dart';
 import 'package:saber/data/prefs.dart';
@@ -81,6 +83,22 @@ Future<void> appRunner(List<String> args) async {
 
   StrokeOptionsExtension.setDefaults();
   Stows.markAsOnMainIsolate();
+
+  // the other ways of opening a file give a path the app can't resolve later
+  final files = [for (final file in parsedArgs.rest) File(file).absolute.path];
+  if (Platform.isWindows) {
+    final first = await GnSingleInstance.start(
+      files,
+      onFiles: (files) async {
+        await windowManager.show();
+        await windowManager.focus();
+        files.forEach(GnOpenDocument.open);
+      },
+    );
+    // another copy of the app is open and now shows the files
+    if (!first) exit(0);
+  }
+  App.launchFiles = files;
 
   await Future.wait([
     stows.customDataDir.waitUntilRead().then((_) => FileManager.init()),
@@ -249,6 +267,7 @@ class const App({super.key}) extends StatefulWidget {
         builder: (context, state) => Editor(
           path: state.uri.queryParameters['path'],
           pdfPath: state.uri.queryParameters['pdfPath'],
+          imagePath: state.uri.queryParameters['imagePath'],
         ),
       ),
       GoRoute(
@@ -263,37 +282,14 @@ class const App({super.key}) extends StatefulWidget {
     ],
   );
 
-  static void openFile(SharedFile file) async {
+  /// The files the app was started with, on computers.
+  static var launchFiles = <String>[];
+
+  static void openFile(SharedFile file) {
     final filePath = file.value;
     if (file.type != SharedMediaType.FILE || filePath == null) return;
     log.info('Opening file: (${file.type}) $filePath');
-
-    var extension = p.extension(filePath);
-    if (extension.isEmpty) {
-      extension = '.sbn2';
-    }
-
-    if (extension == '.sbn' || extension == '.sbn2' || extension == '.sba') {
-      final path = await FileManager.importFile(
-        filePath,
-        null,
-        extension: extension,
-      );
-      if (path == null) return;
-
-      // allow file to finish writing
-      await Future.delayed(const Duration(milliseconds: 100));
-
-      _router.push(RoutePaths.editFilePath(path));
-    } else if (extension == '.pdf' && Editor.canRasterPdf) {
-      final fileNameWithoutExtension = p.basenameWithoutExtension(filePath);
-      final sbnFilePath = await FileManager.suffixFilePathToMakeItUnique(
-        '/$fileNameWithoutExtension',
-      );
-      _router.push(RoutePaths.editImportPdf(sbnFilePath, filePath));
-    } else {
-      log.warning('openFile: Unsupported file type: $extension');
-    }
+    GnOpenDocument.open(filePath);
   }
 
   @override
@@ -305,6 +301,12 @@ class _AppState extends State<App> {
 
   @override
   void initState() {
+    GnOpenDocument.router = App._router;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      GnOpenDocument.ready();
+      App.launchFiles.forEach(GnOpenDocument.open);
+      App.launchFiles = [];
+    });
     setupSharingIntent();
     super.initState();
   }
@@ -327,7 +329,7 @@ class _AppState extends State<App> {
 
   @override
   Widget build(BuildContext context) {
-    return DynamicMaterialApp(title: 'Mis apuntes', router: App._router);
+    return DynamicMaterialApp(title: appName, router: App._router);
   }
 
   @override

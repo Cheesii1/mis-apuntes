@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/data/app_name.dart';
 import 'package:saber/components/goodnotes/gn_update_dialog.dart';
 import 'package:saber/components/settings/settings_button.dart';
 import 'package:saber/data/goodnotes/self_update.dart';
@@ -51,7 +52,7 @@ class _GnUpdateButtonState extends State<GnUpdateButton> {
           ? 'Comprobando…'
           : installed > 0
           ? 'Versión instalada: $installed'
-          : 'Mis apuntes',
+          : appName,
       icon: Icons.system_update,
       onPressed: looking ? null : _look,
     );

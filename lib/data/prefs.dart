@@ -192,6 +192,13 @@ class Stows {
     volatile: !_isOnMainIsolate,
   );
 
+  /// Which note was made from each file opened from outside the library.
+  final gnOpenedDocuments = PlainStow(
+    'gnOpenedDocuments',
+    <String>[],
+    volatile: !_isOnMainIsolate,
+  );
+
   /// The colors of the pen and highlighter dots, if changed by the user.
   final gnInkColors = PlainStow(
     'gnInkColors',

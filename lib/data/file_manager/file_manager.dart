@@ -12,6 +12,8 @@ import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:saber/data/goodnotes/open_document.dart';
+import 'package:saber/data/app_name.dart';
 import 'package:saber/components/home/sort_button.dart';
 import 'package:saber/data/nextcloud/saber_syncer.dart';
 import 'package:saber/data/goodnotes/folder_style.dart';
@@ -268,6 +270,8 @@ class FileManager {
       broadcastFileWrite(FileOperationType.write, filePath);
       if (alsoUpload) syncer.uploader.enqueueRel(filePath);
       if (filePath.endsWith(Editor.extension)) {
+        // it has a file now, which can be deleted like any other
+        GnOpenTabs.blank.remove(_noteName(filePath));
         _removeReferences(
           '${filePath.substring(0, filePath.length - Editor.extension.length)}'
           '${Editor.extensionOldJson}',
@@ -309,7 +313,7 @@ class FileManager {
           await SaverGallery.saveImage(
             Uint8List.fromList(bytes),
             fileName: fileName,
-            albumPath: 'Saber',
+            albumPath: appName,
             skipIfExists: true,
           );
         }
@@ -538,6 +542,7 @@ class FileManager {
 
     await directory.rename(documentsDirectory + newPath);
     GnOpenTabs.moveFolder(directoryPath, newPath);
+    GnOpenDocument.moveFolder(directoryPath, newPath);
 
     for (final child in children) {
       _renameReferences(directoryPath + child, newPath + child);
@@ -559,7 +564,12 @@ class FileManager {
       // call [deleteFile] on all files that are descendants of the directory
       await for (final entity in directory.list(recursive: true)) {
         if (entity is File) {
-          await deleteFile(entity.path.substring(documentsDirectory.length));
+          // Windows lists them with its own separator
+          await deleteFile(
+            entity.path
+                .substring(documentsDirectory.length)
+                .replaceAll('\\', '/'),
+          );
         }
       }
     }
@@ -741,6 +751,9 @@ class FileManager {
     return directory.existsSync();
   }
 
+  static bool doesDirectoryExist(String folderPath) =>
+      Directory(documentsDirectory + folderPath).existsSync();
+
   static bool doesFileExist(String filePath) {
     filePath = _sanitisePath(filePath);
     final file = getFile(filePath);
@@ -842,7 +855,8 @@ class FileManager {
 
     /// The file name without its extension
     String fileName = path.split(RegExp(r'[\\/]')).last;
-    fileName = fileName.substring(0, fileName.lastIndexOf('.'));
+    final dot = fileName.lastIndexOf('.');
+    if (dot > 0) fileName = fileName.substring(0, dot);
     final String importedPath;
 
     final writeFutures = <Future>[];
@@ -946,9 +960,31 @@ class FileManager {
       }
     }
     stows.recentFiles.notifyListeners();
+
+    final from = _noteName(fromPath), to = _noteName(toPath);
+    if (from != null && to != null) {
+      GnOpenTabs.rename(from, to);
+      GnOpenDocument.rename(from, to);
+    }
+  }
+
+  /// The path of a note without its extension, or null for other files.
+  static String? _noteName(String filePath) {
+    for (final extension in [Editor.extension, Editor.extensionOldJson]) {
+      if (filePath.endsWith(extension)) {
+        return filePath.substring(0, filePath.length - extension.length);
+      }
+    }
+    return null;
   }
 
   static Future _removeReferences(String filePath) async {
+    // not the old format, whose references are removed when a note is upgraded
+    if (filePath.endsWith(Editor.extension)) {
+      final note = _noteName(filePath)!;
+      GnOpenTabs.close(note);
+      GnOpenDocument.forget(note);
+    }
     // remove file from recently accessed
     for (int i = 0; i < stows.recentFiles.value.length; i++) {
       if (stows.recentFiles.value[i] != filePath) continue;

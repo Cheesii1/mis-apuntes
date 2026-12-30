@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/goodnotes/gn_tab_bar.dart';
 import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/components/goodnotes/gn_tool_layer.dart';
 import 'package:saber/components/goodnotes/gn_tool_strip.dart';
@@ -61,7 +62,9 @@ class GnTopBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onToggleOptions, onToggleExport;
   final bool showTitleRow;
 
-  static const _titleHeight = 44.0, _toolHeight = 52.0, _optionsHeight = 46.0;
+  static const _titleHeight = GnTabBar.height,
+      _toolHeight = 52.0,
+      _optionsHeight = 46.0;
 
   bool get _inline => width >= inlineOptionsWidth;
 

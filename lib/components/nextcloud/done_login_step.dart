@@ -43,7 +43,8 @@ class DoneLoginStep extends StatelessWidget {
         : 16.0;
     final quota = stows.lastStorageQuota.value;
     final serverName =
-        stows.url.value.ifNotEmpty ?? t.login.ncLoginStep.saberNcServer;
+        stows.url.value.ifNotEmpty ??
+        NextcloudClientExtension.defaultNextcloudUri.host;
     late final serverUri = stows.url.value.isEmpty
         ? NextcloudClientExtension.defaultNextcloudUri
         : Uri.parse(stows.url.value);

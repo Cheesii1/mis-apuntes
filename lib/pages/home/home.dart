@@ -1,5 +1,10 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
+import 'package:saber/data/routes.dart';
+import 'package:saber/data/prefs.dart';
+import 'package:saber/data/goodnotes/open_tabs.dart';
+import 'package:saber/components/goodnotes/gn_tab_bar.dart';
 import 'package:saber/components/navbar/responsive_navbar.dart';
 import 'package:saber/components/goodnotes/gn_update_dialog.dart';
 import 'package:saber/components/theming/dynamic_material_app.dart';
@@ -70,10 +75,54 @@ class _HomePageState extends State<HomePage> {
       return body;
     }
 
-    return ResponsiveNavbar(
+    final navbar = ResponsiveNavbar(
       selectedIndex: HomePage.subpages.indexOf(widget.subpage),
       body: body,
     );
+
+    // the whiteboard is an editor, which brings its own tab bar
+    if (widget.subpage == HomePage.whiteboardSubpage) return navbar;
+
+    // the documents left open keep their tabs on top, as in the editor
+    return ValueListenableBuilder(
+      valueListenable: stows.gnOpenTabs,
+      builder: (context, open, _) => Column(
+        children: [
+          if (open.isNotEmpty)
+            Material(
+              color: ColorScheme.of(context).surfaceContainerHigh,
+              child: SafeArea(
+                bottom: false,
+                child: SizedBox(
+                  height: GnTabBar.height,
+                  child: Align(
+                    alignment: .bottomLeft,
+                    child: GnTabBar(
+                      onOpen: _openTab,
+                      onClose: GnOpenTabs.close,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: open.isNotEmpty,
+              child: navbar,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openTab(String path) {
+    if (GnOpenTabs.isGone(path)) {
+      GnOpenTabs.close(path);
+      return;
+    }
+    context.push(RoutePaths.editFilePath(path));
   }
 
   @override

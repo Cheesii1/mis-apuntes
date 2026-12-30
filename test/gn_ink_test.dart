@@ -8,6 +8,7 @@ import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/goodnotes/draw_and_hold.dart';
+import 'package:saber/data/goodnotes/figures.dart';
 import 'package:saber/data/goodnotes/shape_tool.dart';
 import 'package:saber/data/goodnotes/shapes.dart';
 import 'package:saber/data/prefs.dart';
@@ -83,8 +84,10 @@ void main() {
       ];
     }
 
-    Stroke? held(List<Offset> points) =>
-        GnDrawAndHold.recognize(strokeThrough(points))?.$1;
+    Stroke? held(List<Offset> points) {
+      final stroke = strokeThrough(points);
+      return GnDrawAndHold.recognize(stroke)?.strokeLike(stroke);
+    }
 
     final circle = [
       for (var i = 0; i <= 60; i++)
@@ -99,8 +102,10 @@ void main() {
         byHand([Offset.zero, const Offset(300, 4)]),
         pointsThrough([Offset.zero, const Offset(300, 0)]),
       ]) {
-        final (kept, _, ends) = GnDrawAndHold.recognize(strokeThrough(points))!;
-        expect(ends, isNotNull);
+        final stroke = strokeThrough(points);
+        final figure = GnDrawAndHold.recognize(stroke)!;
+        expect(figure, isA<GnLine>());
+        final kept = figure.strokeLike(stroke);
         final level = kept.centerLine.first.dy;
         for (final point in kept.centerLine) {
           expect(point.dy, closeTo(level, 0.001));
@@ -231,9 +236,9 @@ void main() {
         for (var x = 0; x <= 300; x += 10) Offset(x + 0, 0),
       ]);
       final hold = GnDrawAndHold();
-      expect(hold.snap(onScreen), isTrue);
+      expect(hold.snap(onScreen, pen: const Offset(300, 0)), isTrue);
 
-      hold.dragLineEnd(onScreen, const Offset(200, 200));
+      hold.resize(onScreen, const Offset(200, 200));
 
       expect(hold.shape!.centerLine.last, const Offset(200, 200));
       expect(onScreen.centerLine.last, const Offset(200, 200));
