@@ -6,6 +6,7 @@ import 'package:saber/components/goodnotes/gn_color_popup.dart';
 import 'package:saber/components/goodnotes/gn_pen_popup.dart';
 import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/components/toolbar/toolbar.dart';
+import 'package:saber/data/goodnotes/pen_sizes.dart';
 import 'package:saber/data/goodnotes/selection_ops.dart';
 import 'package:saber/data/goodnotes/shape_tool.dart';
 import 'package:saber/data/goodnotes/shapes.dart';
@@ -141,11 +142,20 @@ class _GnToolStripState extends State<GnToolStrip> {
     _changed(() => actions.setColor(picked));
   }
 
+  /// Tapping the thickness in use again shows the slider that changes it.
+  void _pickSize(Pen pen, int index) {
+    // read now: the slider may have changed it since the last build
+    final inUse =
+        GnPenSizes.selected(pen) == index &&
+        GnPenSizes.of(pen)[index] == pen.options.size;
+    _changed(() => GnPenSizes.select(pen, index));
+    if (inUse) widget.onToggleSizeSlider();
+  }
+
   List<Widget> _penOptions(Pen pen) {
     final highlighter = pen is Highlighter;
-    final sizes = highlighter
-        ? const [30.0, 50.0, 80.0]
-        : const [2.0, 5.0, 10.0];
+    final sizes = GnPenSizes.of(pen);
+    final sizeInUse = GnPenSizes.selected(pen);
     final colors = _slots(highlighter);
     final argb = pen.color.withValues(alpha: 1).toARGB32();
 
@@ -187,22 +197,14 @@ class _GnToolStripState extends State<GnToolStrip> {
         IconButton(
           key: Key('gn-size-$index'),
           tooltip: '${t.editor.penOptions.size} ${size.round()}',
-          isSelected: pen.options.size == size,
-          // tapping the selected thickness again shows the slider
-          onPressed: () => pen.options.size == size
-              ? widget.onToggleSizeSlider()
-              : _changed(() {
-                  pen.options.size = size;
-                  pen.saveSettings();
-                }),
-          style: _style(pen.options.size == size),
+          isSelected: index == sizeInUse,
+          onPressed: () => _pickSize(pen, index),
+          style: _style(index == sizeInUse),
           icon: Container(
             width: 20,
             height: 2.0 + index * 2,
             decoration: BoxDecoration(
-              color: pen.options.size == size
-                  ? _colors.primary
-                  : _colors.onSurface,
+              color: index == sizeInUse ? _colors.primary : _colors.onSurface,
               borderRadius: const .all(.circular(4)),
             ),
           ),

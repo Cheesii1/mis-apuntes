@@ -5,9 +5,11 @@ import 'package:saber/components/canvas/_rectangle_stroke.dart';
 import 'package:saber/components/goodnotes/gn_color_popup.dart';
 import 'package:saber/components/goodnotes/gn_pen_popup.dart';
 import 'package:saber/components/goodnotes/gn_selection_menu.dart';
+import 'package:saber/components/toolbar/size_picker.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
+import 'package:saber/data/goodnotes/pen_sizes.dart';
 import 'package:saber/data/goodnotes/selection_ops.dart';
 import 'package:saber/data/goodnotes/sticker_store.dart';
 import 'package:saber/data/prefs.dart';
@@ -26,6 +28,7 @@ void main() {
     await tester.runAsync(FileManager.init);
     stows.editorFingerDrawing.value = true;
     stows.gnInkColors.value = [];
+    stows.gnPenSizes.value = [];
     GnClipboard.clear();
 
     await tester.pumpWidget(
@@ -118,6 +121,38 @@ void main() {
     expect((state.currentTool as Pen).color.toARGB32(), orange);
     expect(stows.gnInkColors.value.first, '$orange');
     expect(stows.lastBallpointPenColor.value, orange);
+  });
+
+  testGoldens('each thickness button keeps its own size', (tester) async {
+    final state = await openEditor(tester);
+    final pen = state.currentTool as Pen;
+    await tapKey(tester, 'gn-size-0');
+    expect(pen.options.size, 2);
+
+    // tapping it again shows the slider
+    await tapKey(tester, 'gn-size-0');
+    final slider = find.descendant(
+      of: find.byType(SizePicker),
+      matching: find.byType(CustomPaint),
+    );
+    final box = tester.getRect(slider.first);
+    await tester.dragFrom(
+      box.centerLeft + const Offset(1, 0),
+      box.center - box.centerLeft,
+    );
+    await tester.pumpAndSettle();
+    final chosen = pen.options.size;
+    expect(chosen, isNot(anyOf(2, 5, 10)));
+
+    await tapKey(tester, 'gn-size-1');
+    expect(pen.options.size, 5);
+    await tapKey(tester, 'gn-size-0');
+    expect(pen.options.size, chosen);
+
+    // and after the app starts again
+    expect(GnPenSizes.of(Pen.ballpointPen()).first, chosen);
+    // but other pens have their own
+    expect(GnPenSizes.of(Pen.fountainPen()).first, 2);
   });
 
   testGoldens('the selected pen opens its settings', (tester) async {

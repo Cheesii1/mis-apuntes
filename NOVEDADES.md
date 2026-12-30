@@ -1,5 +1,6 @@
 Novedades de esta versión:
 
+- Arreglado: cada uno de los tres grosores guarda el tamaño que le pongas, en cada bolígrafo.
 - Icono nuevo: una «m» escrita a mano y subrayada sobre azul.
 - Aspecto más limpio, en blanco y azul, con modo claro y modo oscuro.
 - En el editor las herramientas y sus opciones van fijas arriba: ya no flotan sobre la página. Deshacer y rehacer están en la misma barra.

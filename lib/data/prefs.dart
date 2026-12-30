@@ -204,6 +204,13 @@ class Stows {
     volatile: !_isOnMainIsolate,
   );
 
+  /// The sizes of the thickness buttons of each pen, as `pen/button=size`.
+  final gnPenSizes = PlainStow(
+    'gnPenSizes',
+    <String>[],
+    volatile: !_isOnMainIsolate,
+  );
+
   /// From 0 (as drawn) to 100 (very smoothed).
   final gnStabilization = PlainStow(
     'gnStabilization',

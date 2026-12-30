@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/data/goodnotes/pen_sizes.dart';
 import 'package:saber/data/tools/pen.dart';
 import 'package:saber/i18n/strings.g.dart';
 
@@ -76,10 +77,7 @@ class _SizeSlider extends StatelessWidget {
     final stepsFromMin = (percent * pen.sizeStepsBetweenMinAndMax).round();
     final newSize = pen.sizeMin + stepsFromMin * pen.sizeStep;
     if (newSize == pen.options.size) return;
-    setState(() {
-      pen.options.size = newSize;
-    });
-    pen.saveSettings();
+    setState(() => GnPenSizes.resize(pen, newSize));
   }
 
   @override
