@@ -7,9 +7,9 @@ import 'package:saber/data/prefs.dart';
 abstract class GnColors {
   static const blue = Color(0xFF2456E6);
 
-  /// The desk the pages lie on.
+  /// The desk the pages lie on: dark, so that the paper stands out.
   static Color desk(ColorScheme colors) => colors.brightness == .light
-      ? const Color(0xFFE9EBEF)
+      ? const Color(0xFF1C1D20)
       : const Color(0xFF0F1011);
 
   /// The color of the bar on top: the accent picked in settings, or blue.
