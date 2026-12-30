@@ -1,7 +1,6 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/goodnotes/gn_style.dart';
-import 'package:saber/data/goodnotes/selection_ops.dart';
 import 'package:saber/i18n/strings.g.dart';
 
 /// What can be done with the lassoed content.
@@ -13,7 +12,6 @@ abstract class GnSelectionActions {
   void cut();
   void copy();
   void duplicate();
-  void pasteSelection();
   void delete();
   void saveAsImage();
   void createSticker();
@@ -168,11 +166,6 @@ class _GnSelectionOverlayState extends State<GnSelectionOverlay> {
                         PopupMenuItem(
                           value: actions.copy,
                           child: const Text('Copiar'),
-                        ),
-                        PopupMenuItem(
-                          value: actions.pasteSelection,
-                          enabled: !GnClipboard.isEmpty,
-                          child: const Text('Pegar'),
                         ),
                         PopupMenuItem(
                           value: actions.saveAsImage,

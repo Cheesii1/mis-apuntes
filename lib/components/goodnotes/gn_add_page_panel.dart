@@ -15,8 +15,8 @@ class const GnPaperChoice({
   /// Null means the default (white) paper.
   required final Color? color,
   required final Size size,
-  final bool pickImage = false,
-  final bool importPdf = false,
+  required final int lineHeight,
+  required final int lineThickness,
 });
 
 /// Goodnotes-like panel to choose the paper of a new or existing page.
@@ -31,7 +31,7 @@ class GnPaperPanel extends StatefulWidget {
     required this.canResize,
     required this.lineHeight,
     required this.lineThickness,
-    this.canImportPdf = false,
+    this.initialAt = GnInsertAt.after,
   });
 
   /// Whether a new page is being added, as opposed to changing the current one.
@@ -42,15 +42,19 @@ class GnPaperPanel extends StatefulWidget {
   final bool canResize;
   final int lineHeight;
   final int lineThickness;
-  final bool canImportPdf;
+
+  /// Where the new page was already said to go.
+  final GnInsertAt initialAt;
 
   @override
   State<GnPaperPanel> createState() => _GnPaperPanelState();
 }
 
 class _GnPaperPanelState extends State<GnPaperPanel> {
-  var at = GnInsertAt.after;
+  late var at = widget.initialAt;
   late var pattern = widget.pattern;
+  late var lineHeight = widget.lineHeight;
+  late var lineThickness = widget.lineThickness;
 
   /// Null if the current color isn't one of the offered ones.
   late PaperColor? color = PaperColor.values
@@ -75,17 +79,41 @@ class _GnPaperPanelState extends State<GnPaperPanel> {
     final color => color.color,
   };
 
-  void _pop({bool pickImage = false, bool importPdf = false}) =>
-      Navigator.of(context).pop(
-        GnPaperChoice(
-          at: at,
-          pattern: pattern,
-          color: chosenColor,
-          size: chosenSize,
-          pickImage: pickImage,
-          importPdf: importPdf,
+  void _pop() => Navigator.of(context).pop(
+    GnPaperChoice(
+      at: at,
+      pattern: pattern,
+      color: chosenColor,
+      size: chosenSize,
+      lineHeight: lineHeight,
+      lineThickness: lineThickness,
+    ),
+  );
+
+  Widget _lineSlider({
+    required String key,
+    required String label,
+    required int value,
+    required int min,
+    required int max,
+    required int divisions,
+    required ValueChanged<int> onChanged,
+  }) => Row(
+    children: [
+      SizedBox(width: 92, child: Text(label)),
+      Expanded(
+        child: Slider(
+          key: Key(key),
+          value: value.clamp(min, max).toDouble(),
+          min: min.toDouble(),
+          max: max.toDouble(),
+          divisions: divisions,
+          label: '$value',
+          onChanged: (value) => setState(() => onChanged(value.round())),
         ),
-      );
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -152,8 +180,8 @@ class _GnPaperPanelState extends State<GnPaperPanel> {
                                 backgroundPattern: option,
                                 backgroundImage: null,
                                 pageSize: chosenSize,
-                                lineHeight: widget.lineHeight,
-                                lineThickness: widget.lineThickness,
+                                lineHeight: lineHeight,
+                                lineThickness: lineThickness,
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -171,6 +199,27 @@ class _GnPaperPanelState extends State<GnPaperPanel> {
               ],
             ),
           ),
+          if (pattern != CanvasBackgroundPattern.none) ...[
+            const SizedBox(height: 8),
+            _lineSlider(
+              key: 'gn-line-height',
+              label: 'Separación',
+              value: lineHeight,
+              min: 20,
+              max: 100,
+              divisions: 8,
+              onChanged: (value) => lineHeight = value,
+            ),
+            _lineSlider(
+              key: 'gn-line-thickness',
+              label: 'Grosor',
+              value: lineThickness,
+              min: 1,
+              max: 5,
+              divisions: 4,
+              onChanged: (value) => lineThickness = value,
+            ),
+          ],
           heading('Color del papel'),
           Wrap(
             runSpacing: 8,
@@ -249,7 +298,8 @@ class _GnPaperPanelState extends State<GnPaperPanel> {
             ),
           const SizedBox(height: 12),
           Text(
-            'La plantilla y el color se aplican a todo el documento.',
+            'La plantilla, las líneas y el color se aplican a todo el '
+            'documento.',
             style: textTheme.bodySmall,
           ),
           const SizedBox(height: 12),
@@ -258,20 +308,6 @@ class _GnPaperPanelState extends State<GnPaperPanel> {
             onPressed: _pop,
             child: Text(widget.adding ? 'Añadir' : 'Aplicar'),
           ),
-          if (widget.adding) ...[
-            const SizedBox(height: 8),
-            TextButton.icon(
-              onPressed: () => _pop(pickImage: true),
-              icon: const Icon(Icons.image_outlined),
-              label: const Text('Imagen'),
-            ),
-            if (widget.canImportPdf)
-              TextButton.icon(
-                onPressed: () => _pop(importPdf: true),
-                icon: const Icon(Icons.file_download_outlined),
-                label: const Text('Importar PDF'),
-              ),
-          ],
         ],
       ),
     );

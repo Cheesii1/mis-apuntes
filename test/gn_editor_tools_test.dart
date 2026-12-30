@@ -198,11 +198,8 @@ void main() {
     expect(figure.lineStyle, GnLineStyle.dashed);
     expect(figure.highQualityPath.computeMetrics().length, greaterThan(10));
 
-    // the popup of the pen shows it and can change it
-    await tester.tap(find.byKey(const Key('gn-pen-ballpoint')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Punteada'));
-    await tester.pumpAndSettle();
+    await tapKey(tester, 'gn-line-style');
+    await tapKey(tester, 'gn-line-dotted');
     expect(GnPenSizes.lineStyle(state.currentTool as Pen), GnLineStyle.dotted);
     // the other pens keep their own
     expect(GnPenSizes.lineStyle(Pen.fountainPen()), GnLineStyle.solid);
@@ -279,6 +276,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(GnSelectionOverlay), findsOneWidget);
     expect(find.byKey(const Key('gn-select-cut')), findsOneWidget);
+
+    // pasting is offered beside the lasso's own options, not here too
+    await tapKey(tester, 'gn-select-more');
+    expect(find.text('Guardar como imagen'), findsOneWidget);
+    expect(find.text('Pegar'), findsNothing);
+    Navigator.of(tester.element(find.text('Guardar como imagen'))).pop();
+    await tester.pumpAndSettle();
 
     final width = gnContentBounds(pageOf(state).strokes, [])!.width;
     await tester.drag(

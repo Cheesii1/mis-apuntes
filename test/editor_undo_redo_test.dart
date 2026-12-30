@@ -4,6 +4,7 @@ import 'package:golden_screenshot/golden_screenshot.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
+import 'package:saber/data/prefs.dart';
 import 'package:saber/i18n/strings.g.dart';
 import 'package:saber/pages/editor/editor.dart';
 
@@ -18,6 +19,10 @@ void main() {
 
     FlavorConfig.setup();
     await tester.runAsync(FileManager.init);
+    // straightening on lifting the pen is a change of its own in the history,
+    // and has its own tests; these are about the two buttons
+    stows.autoStraightenLines.value = false;
+    addTearDown(() => stows.autoStraightenLines.value = true);
 
     await tester.pumpWidget(
       TranslationProvider(

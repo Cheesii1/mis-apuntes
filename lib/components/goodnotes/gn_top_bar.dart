@@ -30,9 +30,11 @@ class GnTopBar extends StatelessWidget implements PreferredSizeWidget {
     required this.onStickers,
     required this.onMore,
     required this.onToggleOptions,
-    required this.onToggleExport,
+    required this.onShare,
+    this.shareKey,
     required this.panels,
     required this.onPaste,
+    required this.onTextOptions,
     required this.width,
     this.showTitleRow = true,
   });
@@ -41,7 +43,7 @@ class GnTopBar extends StatelessWidget implements PreferredSizeWidget {
   final GnPanels panels;
 
   /// Pastes what was cut or copied with the lasso.
-  final VoidCallback onPaste;
+  final VoidCallback onPaste, onTextOptions;
 
   /// The width of the screen, which decides where things fit.
   final double width;
@@ -58,8 +60,14 @@ class GnTopBar extends StatelessWidget implements PreferredSizeWidget {
   /// The first row: home button and document name.
   final Widget tabs;
 
-  final VoidCallback onShowPages, onAddPage, onStickers, onMore;
-  final VoidCallback onToggleOptions, onToggleExport;
+  final VoidCallback onShowPages, onStickers, onShare;
+  final VoidCallback onToggleOptions;
+
+  /// Given the context of the button, to hang the menu from it.
+  final ValueChanged<BuildContext> onAddPage, onMore;
+
+  /// Lets the share menu be opened from the keyboard too.
+  final Key? shareKey;
   final bool showTitleRow;
 
   static const _titleHeight = GnTabBar.height,
@@ -113,7 +121,8 @@ class GnTopBar extends StatelessWidget implements PreferredSizeWidget {
       GnButton(
         key: const Key('gn-tool-pen'),
         ink: .blue,
-        label: 'Boli',
+        // its kinds (pen, ballpoint...) are named in the strip
+        label: 'Escribir',
         tooltip: t.editor.pens.ballpointPen,
         selected: isInk,
         onPressed: canEdit
@@ -192,6 +201,7 @@ class GnTopBar extends StatelessWidget implements PreferredSizeWidget {
         label: compact ? null : 'Páginas',
         width: sideWidth,
         tooltip: t.editor.pages,
+        selected: panels.pages,
         onPressed: onShowPages,
         icon: const Icon(Symbols.view_sidebar_rounded),
       ),
@@ -227,31 +237,39 @@ class GnTopBar extends StatelessWidget implements PreferredSizeWidget {
       ],
     ];
     final right = [
-      GnButton(
-        key: const Key('gn-add-page'),
-        ink: .green,
-        label: compact ? null : 'Añadir',
-        width: sideWidth,
-        tooltip: t.editor.menu.insertPage,
-        onPressed: canEdit ? onAddPage : null,
-        icon: const Icon(Symbols.note_add_rounded),
+      Builder(
+        builder: (context) => GnButton(
+          key: const Key('gn-add-page'),
+          ink: .green,
+          label: compact ? null : 'Añadir',
+          width: sideWidth,
+          tooltip: t.editor.menu.insertPage,
+          onPressed: canEdit ? () => onAddPage(context) : null,
+          icon: const Icon(Symbols.note_add_rounded),
+        ),
       ),
-      GnButton(
-        ink: .orange,
-        label: compact ? null : 'Exportar',
-        width: sideWidth,
-        tooltip: t.editor.toolbar.export,
-        onPressed: canEdit ? onToggleExport : null,
-        icon: const Icon(Symbols.ios_share_rounded),
+      KeyedSubtree(
+        key: shareKey,
+        child: GnButton(
+          key: const Key('gn-share'),
+          ink: .orange,
+          label: compact ? null : 'Exportar',
+          width: sideWidth,
+          tooltip: t.editor.toolbar.export,
+          onPressed: canEdit ? onShare : null,
+          icon: const Icon(Symbols.ios_share_rounded),
+        ),
       ),
-      GnButton(
-        key: const Key('gn-more'),
-        ink: .slate,
-        label: compact ? null : 'Más',
-        width: sideWidth,
-        tooltip: MaterialLocalizations.of(context).showMenuTooltip,
-        onPressed: onMore,
-        icon: const Icon(Symbols.more_horiz_rounded),
+      Builder(
+        builder: (context) => GnButton(
+          key: const Key('gn-more'),
+          ink: .slate,
+          label: compact ? null : 'Más',
+          width: sideWidth,
+          tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+          onPressed: () => onMore(context),
+          icon: const Icon(Symbols.more_horiz_rounded),
+        ),
       ),
       if (DynamicMaterialApp.isFullscreen)
         GnButton(
@@ -268,13 +286,14 @@ class GnTopBar extends StatelessWidget implements PreferredSizeWidget {
     // the strip also changes on its own, without the editor being rebuilt
     Widget strip() => ListenableBuilder(
       listenable: panels,
-      builder: (context, _) => actions.textEditing || !panels.options
+      builder: (context, _) => !panels.options
           ? const SizedBox.shrink()
           : GnToolStrip(
               actions: actions,
               onToggleSizeSlider: panels.toggleSizeSlider,
               onChanged: panels.changed,
               onPaste: onPaste,
+              onTextOptions: onTextOptions,
             ),
     );
 

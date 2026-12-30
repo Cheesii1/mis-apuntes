@@ -102,6 +102,7 @@ void main() {
     final before = state.coreInfo.pages.length;
 
     await tapKey(tester, 'gn-add-page');
+    await tapKey(tester, 'gn-add-templates');
     await tapKey(tester, 'gn-paper-size-a5');
     await tapKey(tester, 'gn-paper-black');
     await tapKey(tester, 'gn-template-grid');
@@ -136,6 +137,7 @@ void main() {
 
     await tapKey(tester, 'gn-add-page');
 
+    expect(find.byKey(const Key('gn-add-current')), findsNothing);
     expect(find.byType(GnPaperPanel), findsNothing);
     expect(state.coreInfo.pages.length, before);
   });

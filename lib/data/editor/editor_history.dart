@@ -91,7 +91,13 @@ class EditorHistory {
   /// whether the current state is saved or not.
   void markLastChangeAsSaved() {
     _lastSaved = _past.lastOrNull;
+    _unrecorded = false;
   }
+
+  /// Something changed that can't be undone, but must still be saved.
+  void markUnsaved() => _unrecorded = true;
+
+  var _unrecorded = false;
 
   /// Whether the current state is saved to disk.
   ///
@@ -99,7 +105,7 @@ class EditorHistory {
   /// not whether _past is empty. This is because _past items can be discarded
   /// if the history exceeds [maxHistoryLength].
   bool get isCurrentStateSaved {
-    return _past.lastOrNull == _lastSaved;
+    return !_unrecorded && _past.lastOrNull == _lastSaved;
   }
 
   /// Removes the last history item due to a rejected stroke.
@@ -235,6 +241,9 @@ class const HistoricReplace({
 
   /// Images resized along with the strokes.
   final Map<EditorImage, Change<Rect>> imageRects = const {},
+
+  /// And the sizes of the words of the text boxes among them.
+  final Map<TextBoxImage, Change<double>> fontSizes = const {},
 }) extends Historic {
   @override
   HistoricReplace reverse() => .new(
@@ -243,7 +252,17 @@ class const HistoricReplace({
     imageRects: imageRects.map(
       (image, change) => MapEntry(image, change.reverse()),
     ),
+    fontSizes: fontSizes.map((box, change) => MapEntry(box, change.reverse())),
   );
+}
+
+/// The words, or the look, of a text box changed.
+class const HistoricTextChange({
+  required final TextBoxImage box,
+  required final Change<GnTextLook> change,
+}) extends Historic {
+  @override
+  HistoricTextChange reverse() => .new(box: box, change: change.reverse());
 }
 
 /// A change in the Quill text editor.

@@ -50,7 +50,8 @@ void main() {
           pageIndex: 0,
           page: page,
           toolId: .fountainPen,
-        )..addPoint(const Offset(10, 10)),
+          // (a dot on the corner itself would be touched, and so picked up)
+        )..addPoint(const Offset(20, 20)),
         Stroke(
           color: Stroke.defaultColor,
           pressureEnabled: Stroke.defaultPressureEnabled,

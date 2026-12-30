@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/goodnotes/gn_dropdown.dart';
 import 'package:saber/components/goodnotes/gn_color_popup.dart';
 import 'package:saber/components/goodnotes/gn_pen_popup.dart';
 import 'package:saber/components/goodnotes/gn_style.dart';
@@ -19,6 +20,7 @@ import 'package:saber/data/tools/pencil.dart';
 import 'package:saber/data/tools/select.dart';
 import 'package:saber/data/tools/shape_pen.dart';
 import 'package:saber/i18n/strings.g.dart';
+import 'package:stow/stow.dart';
 
 /// The icon of each kind of pen, the same everywhere in the editor.
 IconData gnPenIcon(Pen pen) => switch (pen) {
@@ -37,10 +39,14 @@ class GnToolStrip extends StatefulWidget {
     required this.onToggleSizeSlider,
     required this.onChanged,
     required this.onPaste,
+    required this.onTextOptions,
   });
 
   final Toolbar actions;
   final VoidCallback onToggleSizeSlider, onChanged, onPaste;
+
+  /// The size, color or way of typing changed.
+  final VoidCallback onTextOptions;
 
   static const _inkColors = [
     Colors.black,
@@ -153,9 +159,8 @@ class _GnToolStripState extends State<GnToolStrip> {
   Future<void> _openPenSettings() async {
     final current = actions.currentTool;
     if (current is! Pen) return;
-    final picked = await showGnPenPopup(context, pen: current);
+    await showGnPenPopup(context, pen: current);
     if (!mounted) return;
-    if (picked != null) actions.setTool(picked);
     _changed(() {});
   }
 
@@ -454,12 +459,6 @@ class _GnToolStripState extends State<GnToolStrip> {
             padding: const WidgetStatePropertyAll(.fromLTRB(12, 0, 14, 3)),
           ),
     );
-    final included = {
-      'Escritura a mano': stows.gnLassoInk,
-      'Imágenes y pegatinas': stows.gnLassoImages,
-      'Formas': stows.gnLassoShapes,
-    };
-
     return [
       type(
         name: 'freehand',
@@ -474,22 +473,7 @@ class _GnToolStripState extends State<GnToolStrip> {
         value: true,
       ),
       _divider,
-      PopupMenuButton<String>(
-        key: const Key('gn-lasso-include'),
-        tooltip: 'Qué incluir en la selección',
-        icon: const Icon(Symbols.filter_list_rounded),
-        style: _style(false, ink: .violet),
-        onSelected: (name) =>
-            _changed(() => included[name]!.value = !included[name]!.value),
-        itemBuilder: (context) => [
-          for (final MapEntry(key: name, value: stow) in included.entries)
-            CheckedPopupMenuItem(
-              value: name,
-              checked: stow.value,
-              child: Text(name),
-            ),
-        ],
-      ),
+      _lassoKindsButton(),
       if (!GnClipboard.isEmpty)
         IconButton(
           key: const Key('gn-lasso-paste'),
@@ -501,12 +485,202 @@ class _GnToolStripState extends State<GnToolStrip> {
     ];
   }
 
+  /// Boxes or the lines of the page, and how the words of a box look.
+  List<Widget> _textOptions() {
+    final lines = stows.gnTextLines.value;
+    void pick(VoidCallback change) {
+      _changed(change);
+      widget.onTextOptions();
+    }
+
+    Widget way({
+      required String name,
+      required String label,
+      required String tooltip,
+      required IconData icon,
+      required bool value,
+    }) => Tooltip(
+      message: tooltip,
+      child: TextButton.icon(
+        key: Key('gn-text-$name'),
+        onPressed: () => pick(() => stows.gnTextLines.value = value),
+        icon: Icon(icon, size: 18),
+        label: Text(label),
+        style:
+            gnKeyStyle(
+              _colors,
+              GnInk.blue.of(_colors),
+              solid: lines == value,
+              radius: 10,
+            ).copyWith(
+              minimumSize: const WidgetStatePropertyAll(Size(0, 42)),
+              padding: const WidgetStatePropertyAll(.fromLTRB(12, 0, 14, 3)),
+            ),
+      ),
+    );
+
+    return [
+      way(
+        name: 'box',
+        label: 'Recuadro',
+        tooltip: 'Toca la página donde quieras escribir',
+        icon: Symbols.select_all_rounded,
+        value: false,
+      ),
+      way(
+        name: 'lines',
+        label: 'Renglones',
+        tooltip: 'Escribir en toda la página, como en un documento',
+        icon: Symbols.notes_rounded,
+        value: true,
+      ),
+      if (!lines) ...[
+        _divider,
+        for (final (index, name) in const [
+          'Pequeña',
+          'Mediana',
+          'Grande',
+        ].indexed)
+          IconButton(
+            key: Key('gn-text-size-$index'),
+            tooltip: 'Letra ${name.toLowerCase()}',
+            isSelected: stows.gnTextSize.value == index,
+            onPressed: () => pick(() => stows.gnTextSize.value = index),
+            style: _style(
+              stows.gnTextSize.value == index,
+              ink: .blue,
+              size: const Size(44, 46),
+            ),
+            icon: Text(
+              'A',
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                fontSize: 13.0 + index * 5,
+                fontWeight: .w700,
+                color: stows.gnTextSize.value == index
+                    ? gnOnInk(GnInk.blue.of(_colors))
+                    : _colors.onSurface,
+              ),
+            ),
+          ),
+        _divider,
+        for (final (index, color) in GnToolStrip._inkColors.indexed)
+          _ColorDot(
+            key: Key('gn-text-color-$index'),
+            color: color,
+            selected: stows.gnTextColor.value == color.toARGB32(),
+            onTap: () => pick(() => stows.gnTextColor.value = color.toARGB32()),
+          ),
+      ],
+    ];
+  }
+
+  /// Opens the list of what the lasso picks up.
+  Widget _lassoKindsButton() {
+    final kinds = _lassoKinds;
+    final on = kinds.where((kind) => kind.stow.value).length;
+    return Builder(
+      builder: (anchor) => TextButton.icon(
+        key: const Key('gn-lasso-include'),
+        onPressed: () => showGnDropdown<void>(
+          anchor,
+          width: 300,
+          builder: (context) => StatefulBuilder(
+            builder: (context, setList) => Column(
+              mainAxisSize: .min,
+              children: [
+                const GnMenuTitle('Qué coge el lazo'),
+                for (final kind in _lassoKinds)
+                  SwitchListTile(
+                    key: Key('gn-lasso-kind-${kind.name}'),
+                    secondary: GnIconTile(
+                      ink: kind.ink,
+                      size: 34,
+                      child: Icon(kind.icon),
+                    ),
+                    title: Text(kind.label),
+                    value: kind.stow.value,
+                    onChanged: (value) {
+                      setList(() => kind.stow.value = value);
+                      if (mounted) _changed(() {});
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+        icon: const Icon(Symbols.filter_list_rounded, size: 18),
+        label: Text(
+          on == kinds.length ? 'Coge todo' : 'Coge $on de ${kinds.length}',
+        ),
+        style:
+            gnKeyStyle(
+              _colors,
+              GnInk.violet.of(_colors),
+              solid: false,
+              radius: 10,
+            ).copyWith(
+              minimumSize: const WidgetStatePropertyAll(Size(0, 42)),
+              padding: const WidgetStatePropertyAll(.fromLTRB(12, 0, 14, 3)),
+            ),
+      ),
+    );
+  }
+
+  List<
+    ({
+      String name,
+      String label,
+      IconData icon,
+      GnInk ink,
+      Stow<dynamic, bool, dynamic> stow,
+    })
+  >
+  get _lassoKinds => [
+    (
+      name: 'ink',
+      label: 'Escritura a mano',
+      icon: Symbols.draw_rounded,
+      ink: .blue,
+      stow: stows.gnLassoInk,
+    ),
+    (
+      name: 'highlighter',
+      label: 'Resaltador',
+      icon: Symbols.ink_highlighter_rounded,
+      ink: .amber,
+      stow: stows.gnLassoHighlighter,
+    ),
+    (
+      name: 'shapes',
+      label: 'Formas',
+      icon: Symbols.interests_rounded,
+      ink: .orange,
+      stow: stows.gnLassoShapes,
+    ),
+    (
+      name: 'text',
+      label: 'Cajas de texto',
+      icon: Symbols.text_fields_rounded,
+      ink: .violet,
+      stow: stows.gnLassoText,
+    ),
+    (
+      name: 'images',
+      label: 'Imágenes y pegatinas',
+      icon: Symbols.image_rounded,
+      ink: .teal,
+      stow: stows.gnLassoImages,
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final children = switch (actions.currentTool) {
       final Pen pen => _penOptions(pen),
       Eraser() => _eraserOptions(),
       Select() => _selectOptions(),
+      _ when actions.textEditing => _textOptions(),
       _ => const <Widget>[],
     };
     if (children.isEmpty) return const SizedBox.shrink();

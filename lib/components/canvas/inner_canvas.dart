@@ -7,6 +7,7 @@ import 'package:saber/components/canvas/_canvas_painter.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/canvas_image.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
+import 'package:saber/components/goodnotes/gn_text_layer.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/extensions/color_extensions.dart';
 import 'package:saber/data/prefs.dart';
@@ -24,6 +25,7 @@ class InnerCanvas extends StatefulWidget {
     required this.height,
     this.showPageIndicator = true,
     this.textEditing = false,
+    this.textBoxes,
     required this.coreInfo,
     required this.currentStroke,
     required this.currentStrokeDetectedShape,
@@ -40,6 +42,7 @@ class InnerCanvas extends StatefulWidget {
   final double height;
   final bool showPageIndicator;
   final bool textEditing;
+  final GnTextBoxes? textBoxes;
   final EditorCoreInfo coreInfo;
   final Stroke? currentStroke;
   final RecognizedUnistroke? currentStrokeDetectedShape;
@@ -184,18 +187,31 @@ class _InnerCanvasState extends State<InnerCanvas> {
                   ),
                 ),
                 for (int i = 0; i < page.images.length; i++)
-                  CanvasImage(
-                    filePath: widget.coreInfo.filePath,
-                    image: page.images[i],
-                    pageSize: Size(widget.width, widget.height),
-                    setAsBackground: widget.setAsBackground,
-                    readOnly:
-                        widget.coreInfo.readOnly || !widget.currentToolIsSelect,
-                    selected:
-                        widget.currentSelection?.images.contains(
-                          page.images[i],
-                        ) ??
-                        false,
+                  // with the text tool, boxes are typed into instead
+                  if (widget.textBoxes == null ||
+                      page.images[i] is! TextBoxImage)
+                    CanvasImage(
+                      filePath: widget.coreInfo.filePath,
+                      image: page.images[i],
+                      pageSize: Size(widget.width, widget.height),
+                      setAsBackground: widget.setAsBackground,
+                      readOnly:
+                          widget.coreInfo.readOnly ||
+                          !widget.currentToolIsSelect,
+                      selected:
+                          widget.currentSelection?.images.contains(
+                            page.images[i],
+                          ) ??
+                          false,
+                    ),
+                if (widget.textBoxes case final boxes?)
+                  Positioned.fill(
+                    child: GnTextLayer(
+                      pageIndex: widget.pageIndex,
+                      pageSize: Size(widget.width, widget.height),
+                      images: page.images,
+                      boxes: boxes,
+                    ),
                   ),
               ],
             ),

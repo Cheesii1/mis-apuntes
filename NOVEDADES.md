@@ -1,9 +1,8 @@
 Novedades de esta versión:
 
-- Botones nuevos: teclas de colores con su nombre debajo. Cada tipo tiene su color y la que está en uso se ve rellena. Se hunden al pulsarlas.
-- El botón «Nuevo» y su lista también tienen color.
-- La app se llama «Borrón» y tiene icono nuevo. Tus apuntes siguen donde estaban.
-- Figuras al mantener el lápiz: círculos, óvalos, cuadrados y rectángulos salen limpios aunque el trazo vaya torcido o sin cerrar. Sin soltar, mueve el lápiz para cambiar su tamaño.
-- Botón «Nuevo» arriba, con lista: bloc de notas, nota rápida, imagen, carpeta o importar.
-- Las pestañas abiertas se quedan arriba al volver al inicio.
-- Puedes abrir PDF y notas directamente con Borrón (clic derecho › Abrir con en Windows; «Abrir con» en Android) y dejarlo como app predeterminada. El PDF original no se modifica.
+- Texto donde quieras: coge «Texto» y toca la hoja. Sale un recuadro que puedes mover, ensanchar o borrar, con tamaño y color a elegir. «Renglones» es la forma de escribir de antes.
+- Tachar para borrar: haz un garabato encima de algo y desaparece. Se apaga tocando otra vez el bolígrafo.
+- Lazo como en GoodNotes: se cierra solo al soltar, coge todo lo que toca y puedes elegir qué coge.
+- Páginas en un panel lateral, con esquema del documento y marcadores.
+- Los menús «Añadir», «Exportar» y «Más» tienen cada uno sus propias opciones.
+- Sin opciones repetidas: cada ajuste está en un solo sitio (el tipo de línea, en su botón).

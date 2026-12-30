@@ -1,18 +1,13 @@
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/data/goodnotes/line_style.dart';
 import 'package:saber/data/goodnotes/pen_sizes.dart';
 import 'package:saber/data/prefs.dart';
-import 'package:saber/data/tools/highlighter.dart';
 import 'package:saber/data/tools/pen.dart';
-import 'package:saber/data/tools/pencil.dart';
-import 'package:saber/i18n/strings.g.dart';
 
-/// Shows the settings of the pen: its type, the stabilization of the line
-/// and "draw and hold". Returns the other pen that was picked, if any.
-Future<Pen?> showGnPenPopup(BuildContext context, {required Pen pen}) =>
-    showDialog<Pen>(
+/// Shows the settings of the pen: the stabilization of the line and "draw and
+/// hold". Its kind, color and line are picked in the strip beside the tools.
+Future<void> showGnPenPopup(BuildContext context, {required Pen pen}) =>
+    showDialog<void>(
       context: context,
       barrierColor: Colors.black12,
       builder: (context) => Dialog(
@@ -32,50 +27,6 @@ class GnPenPopup extends StatefulWidget {
 }
 
 class _GnPenPopupState extends State<GnPenPopup> {
-  Widget _type({
-    required String name,
-    required String label,
-    required IconData icon,
-    required bool selected,
-    required Pen Function() pen,
-  }) => Expanded(
-    child: Builder(
-      builder: (context) {
-        final colors = ColorScheme.of(context);
-        final ink = (name == 'highlighter' ? GnInk.amber : GnInk.blue).of(
-          colors,
-        );
-        return Padding(
-          padding: const .symmetric(horizontal: 3),
-          child: TextButton(
-            key: Key('gn-popup-pen-$name'),
-            style: gnKeyStyle(colors, ink, solid: selected).copyWith(
-              minimumSize: const WidgetStatePropertyAll(Size(0, 68)),
-              padding: const WidgetStatePropertyAll(.fromLTRB(2, 8, 2, 11)),
-            ),
-            onPressed: () => Navigator.of(context).pop(selected ? null : pen()),
-            child: Column(
-              mainAxisSize: .min,
-              spacing: 6,
-              children: [
-                Icon(icon, size: 24, fill: 1),
-                Text(
-                  label,
-                  textAlign: .center,
-                  maxLines: 2,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: selected ? gnOnInk(ink) : colors.onSurface,
-                    fontWeight: .w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     final pen = widget.pen;
@@ -100,52 +51,6 @@ class _GnPenPopupState extends State<GnPenPopup> {
               ),
             ),
           ),
-          Row(
-            children: [
-              _type(
-                name: 'fountain',
-                label: t.editor.pens.fountainPen,
-                icon: Symbols.stylus_fountain_pen_rounded,
-                selected: pen.icon == Pen.fountainPenIcon,
-                pen: Pen.fountainPen,
-              ),
-              _type(
-                name: 'ballpoint',
-                label: t.editor.pens.ballpointPen,
-                icon: Symbols.stylus_pen_rounded,
-                selected: pen.icon == Pen.ballpointPenIcon,
-                pen: Pen.ballpointPen,
-              ),
-              _type(
-                name: 'pencil',
-                label: t.editor.pens.pencil,
-                icon: Symbols.stylus_pencil_rounded,
-                selected: pen is Pencil,
-                pen: () => Pencil.currentPencil,
-              ),
-              _type(
-                name: 'highlighter',
-                label: t.editor.pens.highlighter,
-                icon: Symbols.stylus_highlighter_rounded,
-                selected: pen is Highlighter,
-                pen: () => Highlighter.currentHighlighter,
-              ),
-            ],
-          ),
-          if (pen is! Highlighter) ...[
-            const SizedBox(height: 12),
-            SegmentedButton<GnLineStyle>(
-              key: const Key('gn-popup-line-style'),
-              showSelectedIcon: false,
-              segments: [
-                for (final style in GnLineStyle.values)
-                  ButtonSegment(value: style, label: Text(style.label)),
-              ],
-              selected: {GnPenSizes.lineStyle(pen)},
-              onSelectionChanged: (value) =>
-                  setState(() => GnPenSizes.setLineStyle(pen, value.single)),
-            ),
-          ],
           const Divider(height: 24),
           Row(
             children: [
@@ -190,6 +95,20 @@ class _GnPenPopupState extends State<GnPenPopup> {
             onChanged: (value) =>
                 setState(() => stows.gnDrawAndHold.value = value),
           ),
+          // going back and forth is how one highlights
+          if (pen.toolId != .highlighter)
+            SwitchListTile(
+              key: const Key('gn-scribble-erase'),
+              contentPadding: .zero,
+              title: const Text('Tachar para borrar'),
+              subtitle: const Text(
+                'Haz un garabato de ida y vuelta sobre algo escrito y se '
+                'borra. Con Deshacer vuelve.',
+              ),
+              value: stows.gnScribbleErase.value,
+              onChanged: (value) =>
+                  setState(() => stows.gnScribbleErase.value = value),
+            ),
         ],
       ),
     );

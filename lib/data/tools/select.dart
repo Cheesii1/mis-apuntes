@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/canvas/_circle_stroke.dart';
+import 'package:saber/components/canvas/_rectangle_stroke.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/data/prefs.dart';
@@ -11,9 +13,12 @@ class Select extends Tool {
   static final _currentSelect = Select._();
   static Select get currentSelect => _currentSelect;
 
-  /// The minimum ratio of points inside a stroke or image
-  /// for it to be selected.
+  /// The minimum ratio of points inside an image for it to be selected.
   static const minPercentInside = 0.7;
+
+  /// The same for a stroke: touching it with the loop is enough, as in
+  /// Goodnotes, though not just grazing its tip.
+  static const minStrokeInside = 0.1;
 
   var selectResult = SelectResult(
     pageIndex: -1,
@@ -83,26 +88,39 @@ class Select extends Tool {
 
     for (int i = 0; i < strokes.length; i++) {
       final stroke = strokes[i];
-      final wanted = stroke.toolId == .shapePen
-          ? stows.gnLassoShapes.value
-          : stows.gnLassoInk.value;
-      if (!wanted) continue;
+      if (!_wanted(stroke)) continue;
       final percentInside = polygonPercentInside(
         selectResult.path,
         stroke.lowQualityPolygon,
       );
-      if (percentInside > minPercentInside) {
+      if (percentInside >= minStrokeInside) {
         selectResult.strokes.add(stroke);
       }
     }
 
-    for (int i = 0; stows.gnLassoImages.value && i < images.length; i++) {
-      final image = images[i];
-      final percentInside = rectPercentInside(selectResult.path, image.dstRect);
+    for (final image in images) {
+      final text = image is TextBoxImage;
+      if (!(text ? stows.gnLassoText : stows.gnLassoImages).value) continue;
+      // a box of text counts by its words, not by its empty room
+      final percentInside = rectPercentInside(
+        selectResult.path,
+        text ? image.contentRect : image.dstRect,
+      );
       if (percentInside >= minPercentInside) {
         selectResult.images.add(image);
       }
     }
+  }
+
+  /// Whether the lasso is set to pick up strokes like [stroke].
+  static bool _wanted(Stroke stroke) {
+    if (stroke.toolId == .highlighter) return stows.gnLassoHighlighter.value;
+    if (stroke.toolId == .shapePen ||
+        stroke is RectangleStroke ||
+        stroke is CircleStroke) {
+      return stows.gnLassoShapes.value;
+    }
+    return stows.gnLassoInk.value;
   }
 
   static double rectPercentInside(Path selection, Rect rect) {

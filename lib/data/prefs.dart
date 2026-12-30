@@ -229,12 +229,42 @@ class Stows {
     true,
     volatile: !_isOnMainIsolate,
   );
+  final gnScribbleErase = PlainStow(
+    'gnScribbleErase',
+    true,
+    volatile: !_isOnMainIsolate,
+  );
+
+  /// The size (small, middle, big) and color of new text boxes.
+  final gnTextSize = PlainStow('gnTextSize', 1, volatile: !_isOnMainIsolate);
+  final gnTextColor = PlainStow(
+    'gnTextColor',
+    0xFF000000,
+    volatile: !_isOnMainIsolate,
+  );
+
+  /// Typing on the lines of the whole page, rather than in boxes.
+  final gnTextLines = PlainStow(
+    'gnTextLines',
+    false,
+    volatile: !_isOnMainIsolate,
+  );
+  final gnLassoText = PlainStow(
+    'gnLassoText',
+    true,
+    volatile: !_isOnMainIsolate,
+  );
   final gnLassoRect = PlainStow(
     'gnLassoRect',
     false,
     volatile: !_isOnMainIsolate,
   );
   final gnLassoInk = PlainStow('gnLassoInk', true, volatile: !_isOnMainIsolate);
+  final gnLassoHighlighter = PlainStow(
+    'gnLassoHighlighter',
+    true,
+    volatile: !_isOnMainIsolate,
+  );
   final gnLassoShapes = PlainStow(
     'gnLassoShapes',
     true,

@@ -73,6 +73,10 @@ Future<Uint8List?> gnRenderSelection(
     );
   }
 
+  for (final box in images.whereType<TextBoxImage>()) {
+    box.paint(canvas);
+  }
+
   // highlighter below the ink, as on the page
   final ordered = [
     ...strokes.where((stroke) => stroke.toolId == .highlighter),

@@ -3,6 +3,7 @@ import 'package:one_dollar_unistroke_recognizer/one_dollar_unistroke_recognizer.
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/inner_canvas.dart';
+import 'package:saber/components/goodnotes/gn_text_layer.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/tools/_tool.dart';
@@ -17,6 +18,7 @@ class Canvas extends StatelessWidget {
     required this.page,
     required this.pageIndex,
     required this.textEditing,
+    this.textBoxes,
     required this.coreInfo,
     required this.currentStroke,
     required this.currentStrokeDetectedShape,
@@ -32,6 +34,9 @@ class Canvas extends StatelessWidget {
   final int pageIndex;
 
   final bool textEditing;
+
+  /// Set while text boxes are being put on the pages.
+  final GnTextBoxes? textBoxes;
   final EditorCoreInfo coreInfo;
   final Stroke? currentStroke;
   final RecognizedUnistroke? currentStrokeDetectedShape;
@@ -92,6 +97,7 @@ class Canvas extends StatelessWidget {
                       width: page.size.width,
                       height: page.size.height,
                       textEditing: textEditing,
+                      textBoxes: textBoxes,
                       coreInfo: coreInfo,
                       currentStroke: currentStroke,
                       currentStrokeDetectedShape: currentStrokeDetectedShape,

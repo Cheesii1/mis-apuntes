@@ -2,12 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:keybinder/keybinder.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/goodnotes/gn_pages_panel.dart';
 import 'package:saber/components/goodnotes/gn_selection_menu.dart';
 import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/components/goodnotes/gn_top_bar.dart';
 import 'package:saber/components/theming/dynamic_material_app.dart';
-import 'package:saber/components/toolbar/color_bar.dart';
-import 'package:saber/components/toolbar/export_bar.dart';
 import 'package:saber/components/toolbar/size_picker.dart';
 import 'package:saber/components/toolbar/toolbar.dart';
 import 'package:saber/data/tools/eraser.dart';
@@ -17,12 +16,14 @@ import 'package:saber/i18n/strings.g.dart';
 
 /// Which floating panels of the editor are open.
 class GnPanels extends ChangeNotifier {
-  var options = true, colors = false, sizeSlider = false, export = false;
+  var options = true, sizeSlider = false, pages = false;
+
+  /// Which list the panel of pages shows.
+  var pagesTab = GnPagesTab.pages;
 
   void toggleOptions() => _change(() => options = !options);
-  void toggleColors() => _change(() => colors = !colors);
   void toggleSizeSlider() => _change(() => sizeSlider = !sizeSlider);
-  void toggleExport() => _change(() => export = !export);
+  void togglePages() => _change(() => pages = !pages);
   void changed() => notifyListeners();
 
   void _change(VoidCallback change) {
@@ -31,25 +32,34 @@ class GnPanels extends ChangeNotifier {
   }
 }
 
-/// The canvas, with the panels that open over it for a moment: export, the
-/// color bar and the size slider.
+/// The canvas, with what floats over it: the size slider, the menu of the
+/// selection and, on narrow screens, undo and redo.
 class GnToolLayer extends StatefulWidget {
   const new({
     super.key,
     required this.actions,
     required this.panels,
-    required this.invert,
     required this.child,
     required this.selection,
     required this.pageMoved,
+    required this.onShare,
+    required this.pagesPanel,
+    required this.onClosePages,
   });
 
   final Toolbar actions;
   final GnPanels panels;
-  final bool invert;
   final Widget child;
   final GnSelectionActions selection;
   final Listenable pageMoved;
+  final VoidCallback onShare;
+
+  /// The panel that slides out from the left side.
+  final WidgetBuilder pagesPanel;
+  final VoidCallback onClosePages;
+
+  /// From this width the document can still be used beside the panel.
+  static const besideWidth = 700.0;
 
   @override
   State<GnToolLayer> createState() => _GnToolLayerState();
@@ -73,10 +83,7 @@ class _GnToolLayerState extends State<GnToolLayer> {
     KeyCode key(LogicalKeyboardKey key) => KeyCode.from(key);
     _bind([KeyCode.ctrl, key(.keyF)], () => actions.toggleFingerDrawing());
     _bind([KeyCode.ctrl, key(.keyE)], () => actions.setTool(Eraser()));
-    _bind([KeyCode.ctrl, key(.keyC)], () => panels.toggleColors());
-    _bind([KeyCode.ctrl, KeyCode.shift, key(.keyS)], () {
-      panels.toggleExport();
-    });
+    _bind([KeyCode.ctrl, KeyCode.shift, key(.keyS)], () => widget.onShare());
     _bind([key(.f11)], () {
       DynamicMaterialApp.setFullscreen(
         !DynamicMaterialApp.isFullscreen,
@@ -134,37 +141,55 @@ class _GnToolLayerState extends State<GnToolLayer> {
               ),
             ),
           ),
+          // on narrow screens, touching outside the panel puts it away
+          if (panels.pages &&
+              MediaQuery.sizeOf(context).width < GnToolLayer.besideWidth)
+            Positioned.fill(
+              child: GestureDetector(
+                key: const Key('gn-pages-scrim'),
+                onTap: widget.onClosePages,
+                child: const ColoredBox(color: Colors.black26),
+              ),
+            ),
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) => SlideTransition(
+                position: animation.drive(
+                  Tween(begin: const Offset(-1, 0), end: Offset.zero),
+                ),
+                child: child,
+              ),
+              layoutBuilder: (current, previous) => Stack(
+                alignment: .centerLeft,
+                children: [...previous, ?current],
+              ),
+              child: panels.pages
+                  // the back button closes the panel before the document
+                  ? PopScope(
+                      canPop: false,
+                      onPopInvokedWithResult: (didPop, _) {
+                        if (!didPop) widget.onClosePages();
+                      },
+                      child: widget.pagesPanel(context),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
         ],
       ),
     );
   }
 
   List<Widget> _topPanels(Object tool) {
-    if (panels.export) {
-      return [
-        GnPill(
-          child: ExportBar(
-            axis: .horizontal,
-            toggleExportBar: panels.toggleExport,
-            exportAsSba: actions.exportAsSba,
-            exportAsPdf: actions.exportAsPdf,
-            exportAsPng: actions.exportAsPng,
-          ),
-        ),
-      ];
-    }
     if (!panels.options || actions.textEditing) return const [];
 
     return [
-      if (panels.colors && tool is Pen)
-        GnPill(
-          child: ColorBar(
-            axis: .horizontal,
-            setColor: actions.setColor,
-            currentColor: tool.color,
-            invert: widget.invert,
-          ),
-        ),
       if (panels.sizeSlider && tool is Pen)
         GnPill(
           child: SizePicker(

@@ -61,6 +61,15 @@ class EditorPage extends ChangeNotifier implements HasSize {
 
   EditorImage? backgroundImage;
 
+  /// Marked with the bookmark, to find it again from the side panel.
+  bool bookmarked;
+
+  /// The heading of this page in the document's outline, if it has one.
+  String? outlineTitle;
+
+  /// A blank page that nothing is lost with, so it can be trimmed away.
+  bool get isDisposable => isEmpty && !bookmarked && outlineTitle == null;
+
   bool get isEmpty =>
       strokes.isEmpty &&
       images.isEmpty &&
@@ -118,6 +127,8 @@ class EditorPage extends ChangeNotifier implements HasSize {
     List<EditorImage>? images,
     QuillStruct? quill,
     this.backgroundImage,
+    this.bookmarked = false,
+    this.outlineTitle,
   }) : assert(
          (size == null) || (width == null && height == null),
          "size and width/height shouldn't both be specified",
@@ -144,6 +155,8 @@ class EditorPage extends ChangeNotifier implements HasSize {
     final size = Size(json['w'] ?? defaultWidth, json['h'] ?? defaultHeight);
     return EditorPage(
       size: size,
+      bookmarked: json['bm'] == true,
+      outlineTitle: json['ot'] as String?,
       strokes: parseStrokesJson(
         json['s'] as List?,
         page: HasSize(size),
@@ -184,11 +197,17 @@ class EditorPage extends ChangeNotifier implements HasSize {
     'h': size.height,
     if (strokes.isNotEmpty)
       's': strokes.map((stroke) => stroke.toJson()).toList(),
-    if (images.isNotEmpty)
-      'i': images.map((image) => image.toJson(assets)).toList(),
+    // a box nothing was typed into isn't kept
+    if (images.any((image) => image is! TextBoxImage || !image.isBlank))
+      'i': [
+        for (final image in images)
+          if (image is! TextBoxImage || !image.isBlank) image.toJson(assets),
+      ],
     if (!quill.controller.document.isEmpty())
       'q': quill.controller.document.toDelta().toJson(),
     if (backgroundImage != null) 'b': backgroundImage?.toJson(assets),
+    if (bookmarked) 'bm': true,
+    'ot': ?outlineTitle,
   };
 
   /// Compares two strokes by pen type, then highlighter color.

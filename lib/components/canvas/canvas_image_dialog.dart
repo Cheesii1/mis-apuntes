@@ -46,95 +46,102 @@ class _CanvasImageDialogState extends State<CanvasImageDialog> {
   @override
   Widget build(BuildContext context) {
     final platform = Theme.of(context).platform;
+    final isText = widget.image is TextBoxImage;
     final children = <Widget>[
-      MergeSemantics(
-        child: _CanvasImageDialogItem(
-          onTap: stows.editorAutoInvert.value ? setInvertible : null,
-          title: t.editor.imageOptions.invertible,
-          child: AdaptiveSwitch(
-            value: widget.image.invertible,
-            onChanged: stows.editorAutoInvert.value ? setInvertible : null,
-            thumbIcon: WidgetStateProperty.all(
-              widget.image.invertible
-                  ? const Icon(Icons.invert_colors)
-                  : const Icon(Icons.invert_colors_off),
+      if (!isText)
+        MergeSemantics(
+          child: _CanvasImageDialogItem(
+            onTap: stows.editorAutoInvert.value ? setInvertible : null,
+            title: t.editor.imageOptions.invertible,
+            child: AdaptiveSwitch(
+              value: widget.image.invertible,
+              onChanged: stows.editorAutoInvert.value ? setInvertible : null,
+              thumbIcon: WidgetStateProperty.all(
+                widget.image.invertible
+                    ? const Icon(Icons.invert_colors)
+                    : const Icon(Icons.invert_colors_off),
+              ),
             ),
           ),
         ),
-      ),
-      _CanvasImageDialogItem(
-        onTap: () async {
-          final filePathSanitized = widget.filePath.replaceAll(
-            RegExp(r'[^a-zA-Z\d]'),
-            '_',
-          );
-          final imageFileName =
-              'image$filePathSanitized${widget.image.id}${widget.image.extension}';
-          final Uint8List bytes;
-          switch (widget.image) {
-            case final PdfEditorImage image:
-              bytes =
-                  image.pdfBytes ??
-                  await image.pdfFile?.readAsBytes() ??
-                  (throw ArgumentError.value(
-                    image,
-                    'image',
-                    'PDF image has no bytes or file',
-                  ));
-            case final SvgEditorImage image:
-              bytes = switch (image.svgLoader) {
-                (final SvgStringLoader loader) => utf8.encode(
-                  loader.provideSvg(null),
-                ),
-                (final SvgFileLoader loader) => await loader.file.readAsBytes(),
-                (_) => throw ArgumentError.value(
-                  image.svgLoader,
-                  'svgLoader',
-                  'Unknown SVG loader type',
-                ),
-              };
-            case final PngEditorImage image:
-              if (image.imageProvider is MemoryImage) {
-                bytes = (image.imageProvider as MemoryImage).bytes;
-              } else if (image.imageProvider is FileImage) {
-                bytes = await (image.imageProvider as FileImage).file
-                    .readAsBytes();
-              } else {
-                throw ArgumentError.value(
-                  image.imageProvider,
-                  'imageProvider',
-                  'Unknown image provider type',
-                );
-              }
-          }
-          if (!context.mounted) return;
-          FileManager.exportFile(
-            imageFileName,
-            bytes,
-            isImage: true,
-            context: context,
-          );
-          Navigator.of(context).pop();
-        },
-        title: t.editor.imageOptions.download,
-        child: const AdaptiveIcon(
-          icon: Icons.download,
-          cupertinoIcon: CupertinoIcons.arrow_down_circle_fill,
+      if (!isText)
+        _CanvasImageDialogItem(
+          onTap: () async {
+            final filePathSanitized = widget.filePath.replaceAll(
+              RegExp(r'[^a-zA-Z\d]'),
+              '_',
+            );
+            final imageFileName =
+                'image$filePathSanitized${widget.image.id}${widget.image.extension}';
+            final Uint8List bytes;
+            switch (widget.image) {
+              case final TextBoxImage image:
+                bytes = utf8.encode(image.text);
+              case final PdfEditorImage image:
+                bytes =
+                    image.pdfBytes ??
+                    await image.pdfFile?.readAsBytes() ??
+                    (throw ArgumentError.value(
+                      image,
+                      'image',
+                      'PDF image has no bytes or file',
+                    ));
+              case final SvgEditorImage image:
+                bytes = switch (image.svgLoader) {
+                  (final SvgStringLoader loader) => utf8.encode(
+                    loader.provideSvg(null),
+                  ),
+                  (final SvgFileLoader loader) =>
+                    await loader.file.readAsBytes(),
+                  (_) => throw ArgumentError.value(
+                    image.svgLoader,
+                    'svgLoader',
+                    'Unknown SVG loader type',
+                  ),
+                };
+              case final PngEditorImage image:
+                if (image.imageProvider is MemoryImage) {
+                  bytes = (image.imageProvider as MemoryImage).bytes;
+                } else if (image.imageProvider is FileImage) {
+                  bytes = await (image.imageProvider as FileImage).file
+                      .readAsBytes();
+                } else {
+                  throw ArgumentError.value(
+                    image.imageProvider,
+                    'imageProvider',
+                    'Unknown image provider type',
+                  );
+                }
+            }
+            if (!context.mounted) return;
+            FileManager.exportFile(
+              imageFileName,
+              bytes,
+              isImage: true,
+              context: context,
+            );
+            Navigator.of(context).pop();
+          },
+          title: t.editor.imageOptions.download,
+          child: const AdaptiveIcon(
+            icon: Icons.download,
+            cupertinoIcon: CupertinoIcons.arrow_down_circle_fill,
+          ),
         ),
-      ),
-      _CanvasImageDialogItem(
-        onTap: () {
-          widget.toggleAsBackground?.call();
-          Navigator.of(context).pop();
-        },
-        title: widget.isBackground
-            ? t.editor.imageOptions.removeAsBackground
-            : t.editor.imageOptions.setAsBackground,
-        child: const AdaptiveIcon(
-          icon: Icons.wallpaper,
-          cupertinoIcon: CupertinoIcons.photo_fill_on_rectangle_fill,
+      if (!isText)
+        _CanvasImageDialogItem(
+          onTap: () {
+            widget.toggleAsBackground?.call();
+            Navigator.of(context).pop();
+          },
+          title: widget.isBackground
+              ? t.editor.imageOptions.removeAsBackground
+              : t.editor.imageOptions.setAsBackground,
+          child: const AdaptiveIcon(
+            icon: Icons.wallpaper,
+            cupertinoIcon: CupertinoIcons.photo_fill_on_rectangle_fill,
+          ),
         ),
-      ),
       _CanvasImageDialogItem(
         onTap: () {
           widget.image.onDeleteImage?.call(widget.image);

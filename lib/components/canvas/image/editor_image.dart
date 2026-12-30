@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'dart:math';
 import 'dart:ui' as ui;
 
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:logging/logging.dart';
@@ -21,6 +22,7 @@ import 'package:saber/pages/editor/editor.dart';
 part 'pdf_editor_image.dart';
 part 'png_editor_image.dart';
 part 'svg_editor_image.dart';
+part 'text_box_image.dart';
 
 /// The data for an image in the editor.
 /// This is listenable for changes to the image's position ([dstRect]).
@@ -118,7 +120,9 @@ sealed class EditorImage extends ChangeNotifier {
     required AssetCache assetCache,
   }) {
     final extension = json['e'] as String?;
-    if (extension == '.svg') {
+    if (extension == TextBoxImage.type) {
+      return TextBoxImage.fromJson(json, assetCache: assetCache);
+    } else if (extension == '.svg') {
       return SvgEditorImage.fromJson(
         json,
         inlineAssets: inlineAssets,

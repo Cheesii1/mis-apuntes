@@ -349,6 +349,25 @@ class FileManager {
     await tempFile?.delete();
   }
 
+  /// Saves [bytes] where the user says, offering [fileName] as its name.
+  static Future<void> saveFileAs(String fileName, Uint8List bytes) async {
+    final desktop = !Platform.isAndroid && !Platform.isIOS;
+    await FilePicker.saveFile(
+      fileName: fileName,
+      initialDirectory: desktop ? (await getDownloadsDirectory())?.path : null,
+      bytes: bytes,
+    );
+  }
+
+  /// Hands [bytes] to the system, to send them to another app or person.
+  static Future<void> shareFile(String fileName, Uint8List bytes) async {
+    final file = File('${(await getTemporaryDirectory()).path}/$fileName');
+    await file.writeAsBytes(bytes);
+    await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
+    // Windows may still be reading it
+    if (Platform.isAndroid || Platform.isIOS) await file.delete();
+  }
+
   static Future<bool> _requestPhotosPermission() async {
     if (Platform.isIOS) {
       return await Permission.photosAddOnly.request().isGranted;

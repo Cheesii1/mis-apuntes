@@ -26,18 +26,23 @@ import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/save_indicator.dart';
 import 'package:saber/components/editor/read_only_banner.dart';
 import 'package:saber/components/goodnotes/gn_add_page_panel.dart';
+import 'package:saber/components/goodnotes/gn_background_sheet.dart';
 import 'package:saber/components/goodnotes/gn_color_popup.dart';
+import 'package:saber/components/goodnotes/gn_dropdown.dart';
+import 'package:saber/components/goodnotes/gn_page_dialogs.dart';
+import 'package:saber/components/goodnotes/gn_page_menus.dart';
+import 'package:saber/components/goodnotes/gn_pages_panel.dart';
 import 'package:saber/components/goodnotes/gn_selection_menu.dart';
 import 'package:saber/components/goodnotes/gn_sticker_panel.dart';
 import 'package:saber/components/goodnotes/gn_style.dart';
 import 'package:saber/components/goodnotes/gn_tab_bar.dart';
 import 'package:saber/components/goodnotes/gn_tool_layer.dart';
+import 'package:saber/components/goodnotes/gn_text_layer.dart';
 import 'package:saber/components/goodnotes/gn_top_bar.dart';
 import 'package:saber/components/theming/adaptive_alert_dialog.dart';
+import 'package:saber/components/theming/adaptive_circular_progress_indicator.dart';
 import 'package:saber/components/theming/dynamic_material_app.dart';
 import 'package:saber/components/theming/saber_theme.dart';
-import 'package:saber/components/toolbar/editor_bottom_sheet.dart';
-import 'package:saber/components/toolbar/editor_page_manager.dart';
 import 'package:saber/components/toolbar/toolbar.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/editor_exporter.dart';
@@ -48,6 +53,7 @@ import 'package:saber/data/extensions/matrix4_extensions.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/goodnotes/draw_and_hold.dart';
 import 'package:saber/data/goodnotes/open_tabs.dart';
+import 'package:saber/data/goodnotes/scribble.dart';
 import 'package:saber/data/goodnotes/selection_ops.dart';
 import 'package:saber/data/goodnotes/shape_tool.dart';
 import 'package:saber/data/goodnotes/sticker_store.dart';
@@ -118,7 +124,8 @@ class Editor extends StatefulWidget {
   State<Editor> createState() => EditorState();
 }
 
-class EditorState extends State<Editor> implements GnSelectionActions {
+class EditorState extends State<Editor>
+    implements GnSelectionActions, GnPagesActions, GnTextBoxes {
   final log = Logger('EditorState');
 
   late var coreInfo = EditorCoreInfo.placeholder;
@@ -177,6 +184,7 @@ class EditorState extends State<Editor> implements GnSelectionActions {
   }();
   Tool get currentTool => _currentTool;
   set currentTool(Tool tool) {
+    if (tool != Tool.textEditing) _finishTyping();
     _currentTool = tool;
     if (tool is! Eraser) _lastNonEraserTool = tool;
     stows.lastTool.value = tool.toolId;
@@ -317,7 +325,7 @@ class EditorState extends State<Editor> implements GnSelectionActions {
       }
     }
 
-    if (currentTool == Tool.textEditing) {
+    if (currentTool == Tool.textEditing && stows.gnTextLines.value) {
       int pageIndex;
       if (coreInfo.initialPageIndex != null) {
         pageIndex = coreInfo.initialPageIndex!;
@@ -361,9 +369,16 @@ class EditorState extends State<Editor> implements GnSelectionActions {
       KeyCode.shift,
       KeyCode.from(LogicalKeyboardKey.keyZ),
     ], inclusive: true);
-    Keybinder.bind(_ctrlZ!, undo);
-    Keybinder.bind(_ctrlY!, redo);
-    Keybinder.bind(_ctrlShiftZ!, redo);
+    // while typing in a box they belong to the words
+    Keybinder.bind(_ctrlZ!, () {
+      if (_typing == null) undo();
+    });
+    Keybinder.bind(_ctrlY!, () {
+      if (_typing == null) redo();
+    });
+    Keybinder.bind(_ctrlShiftZ!, () {
+      if (_typing == null) redo();
+    });
   }
 
   void _removeKeybindings() {
@@ -390,7 +405,7 @@ class EditorState extends State<Editor> implements GnSelectionActions {
     for (int i = coreInfo.pages.length - 1; i >= 1; --i) {
       final thisPage = coreInfo.pages[i];
       final prevPage = coreInfo.pages[i - 1];
-      if (thisPage.isEmpty && prevPage.isEmpty) {
+      if (thisPage.isDisposable && prevPage.isEmpty) {
         final page = coreInfo.pages.removeAt(i);
         page.dispose();
         removedAPage = true;
@@ -427,6 +442,8 @@ class EditorState extends State<Editor> implements GnSelectionActions {
 
   void undo([Historic? historic]) {
     if (historic == null) {
+      // what is being typed is a change like any other
+      if (_typing != null) setState(_finishTyping);
       if (!history.canUndo) return;
 
       // if we disabled redo, re-enable it
@@ -492,14 +509,9 @@ class EditorState extends State<Editor> implements GnSelectionActions {
         }
 
       case (final HistoricPageInsert historic):
-        // remove the page at the given index
-        coreInfo.pages.removeAt(historic.pageIndex);
-
-        // fix the page indices of all following pages
-        for (int i = historic.pageIndex; i < coreInfo.pages.length; ++i) {
-          final page = coreInfo.pages[i];
-          page.updatePageIndex(i);
-        }
+        // wherever it has been moved to
+        coreInfo.pages.remove(historic.page);
+        _renumberPages();
 
       case (final HistoricMultiplePageInsert historic):
         // remove the page at the given index
@@ -563,6 +575,9 @@ class EditorState extends State<Editor> implements GnSelectionActions {
       case (final HistoricBackgroundPatternChange historic):
         coreInfo.backgroundPattern = historic.change.previous;
 
+      case (final HistoricTextChange historic):
+        historic.box.look = historic.change.previous;
+
       case (final HistoricReplace historic):
         for (final stroke in historic.added) {
           coreInfo.pages[stroke.pageIndex].strokes.remove(stroke);
@@ -571,8 +586,11 @@ class EditorState extends State<Editor> implements GnSelectionActions {
           createPage(stroke.pageIndex);
           coreInfo.pages[stroke.pageIndex].insertStroke(stroke);
         }
+        for (final entry in historic.fontSizes.entries) {
+          entry.key.fontSize = entry.value.previous;
+        }
         for (final entry in historic.imageRects.entries) {
-          entry.key.dstRect = entry.value.current;
+          entry.key.dstRect = entry.value.previous;
         }
         removeExcessPages();
         for (final page in coreInfo.pages) {
@@ -590,6 +608,7 @@ class EditorState extends State<Editor> implements GnSelectionActions {
   }
 
   void redo() {
+    if (_typing != null) setState(_finishTyping);
     if (!history.canRedo) return;
     final historic = history.redo();
     undo(historic.reverse());
@@ -927,6 +946,24 @@ class EditorState extends State<Editor> implements GnSelectionActions {
         if (newStroke == null) return;
         if (newStroke.isEmpty) return;
 
+        // a tachón takes away what it covers, and leaves no ink of its own
+        if (held == null &&
+            stows.gnScribbleErase.value &&
+            currentTool is! Highlighter &&
+            currentTool is! ShapePen &&
+            currentTool is! GnShapeTool) {
+          final scratched = GnScribble.covered(newStroke, page.strokes);
+          if (scratched.isNotEmpty) {
+            scratched.forEach(page.strokes.remove);
+            removeExcessPages();
+            history.recordChange(
+              HistoricDelete(strokes: scratched, images: []),
+            );
+            page.redrawStrokes();
+            return;
+          }
+        }
+
         final tidied =
             held == null &&
                 stows.autoStraightenLines.value &&
@@ -960,9 +997,9 @@ class EditorState extends State<Editor> implements GnSelectionActions {
         if (erased.isEmpty) return;
         history.recordChange(HistoricDelete(strokes: erased, images: []));
       } else if (currentTool is Select) {
-        if (moveOffset == .zero) return;
         final select = currentTool as Select;
         if (select.doneSelecting) {
+          if (moveOffset == .zero) return;
           history.recordChange(
             HistoricMove(
               pageIndex: select.selectResult.pageIndex,
@@ -980,11 +1017,14 @@ class EditorState extends State<Editor> implements GnSelectionActions {
           select.selectResult.pageIndexStart = select.selectResult.pageIndex;
         } else {
           shouldSave = false;
+          // a loop may end right where it began, so it counts either way
           select.onDragEnd(page.strokes, page.images);
 
           if (select.selectResult.isEmpty) {
             Select.currentSelect.unselect();
           }
+          // to show the loop closed and what it picked up
+          page.redrawStrokes();
         }
       } else if (currentTool is LaserPointer) {
         shouldSave = false;
@@ -1309,10 +1349,13 @@ class EditorState extends State<Editor> implements GnSelectionActions {
   /// Returns the number of photos picked.
   ///
   /// If [photoInfos] is provided, it will be used instead of the file picker.
-  Future<int> _pickPhotos([List<_PhotoInfo>? photoInfos]) async {
+  Future<int> _pickPhotos([
+    List<_PhotoInfo>? photoInfos,
+    int? pageIndex,
+  ]) async {
     if (coreInfo.readOnly) return 0;
 
-    final currentPageIndex = this.currentPageIndex;
+    final currentPageIndex = pageIndex ?? this.currentPageIndex;
 
     photoInfos ??= await _pickPhotosWithFilePicker();
     if (photoInfos.isEmpty) return 0;
@@ -1425,7 +1468,7 @@ class EditorState extends State<Editor> implements GnSelectionActions {
 
   /// Prompts the user to pick a PDF to import.
   /// Returns whether a PDF was picked.
-  Future<bool> importPdf() async {
+  Future<bool> importPdf({int? at}) async {
     if (coreInfo.readOnly) return false;
     if (!Editor.canRasterPdf) return false;
 
@@ -1435,17 +1478,17 @@ class EditorState extends State<Editor> implements GnSelectionActions {
     );
     if (file == null) return false;
 
-    return importPdfFromFilePath(file.path!);
+    return importPdfFromFilePath(file.path!, at: at);
   }
 
-  Future<bool> importPdfFromFilePath(String path) async {
+  Future<bool> importPdfFromFilePath(String path, {int? at}) async {
     final pdfDocument = await coreInfo.assetCache.pdfDocumentCache.load(path);
     if (pdfDocument.pages.isEmpty) {
       return false;
     }
 
-    // insert before the empty page
-    final startPageIndex = coreInfo.pages.length - 1;
+    // before the empty page at the end, unless somewhere else was chosen
+    final startPageIndex = at ?? coreInfo.pages.length - 1;
     final newPages = <EditorPage>[];
 
     for (final pdfPage in pdfDocument.pages) {
@@ -1457,7 +1500,7 @@ class EditorState extends State<Editor> implements GnSelectionActions {
         pdfPage.height,
       );
 
-      final pageIndex = coreInfo.pages.length - 1;
+      final pageIndex = startPageIndex + newPages.length;
       final page = EditorPage(
         size: pageSize,
         backgroundImage: PdfEditorImage(
@@ -1480,6 +1523,7 @@ class EditorState extends State<Editor> implements GnSelectionActions {
       newPages.add(page);
     }
 
+    _renumberPages();
     history.recordChange(
       HistoricMultiplePageInsert(pageIndex: startPageIndex, pages: newPages),
     );
@@ -1687,9 +1731,9 @@ class EditorState extends State<Editor> implements GnSelectionActions {
           }).toList();
 
           final duplicatedImages = images.map((image) {
-            return image.copy()
-              ..id = coreInfo.nextImageId++
-              ..dstRect.shift(duplicationFeedbackOffset);
+            final copy = image.copy()..id = coreInfo.nextImageId++;
+            return copy
+              ..dstRect = copy.dstRect.shift(duplicationFeedbackOffset);
           }).toList();
 
           page.strokes.addAll(duplicatedStrokes);
@@ -1786,8 +1830,10 @@ class EditorState extends State<Editor> implements GnSelectionActions {
           }
         } else {
           currentTool = Tool.textEditing;
-          quillFocus.value = coreInfo.pages[currentPageIndex].quill
-            ..focusNode.requestFocus();
+          if (stows.gnTextLines.value) {
+            quillFocus.value = coreInfo.pages[currentPageIndex].quill
+              ..focusNode.requestFocus();
+          }
         }
       }),
       undo: undo,
@@ -1806,16 +1852,22 @@ class EditorState extends State<Editor> implements GnSelectionActions {
     );
     _actions = actions;
 
-    final brightness = Theme.brightnessOf(context);
     final body = Column(
       children: [
         Expanded(
           child: GnToolLayer(
+            onShare: _showShare,
             actions: actions,
             selection: this,
             pageMoved: _transformationController,
             panels: gnPanels,
-            invert: stows.editorAutoInvert.value && brightness == .dark,
+            pagesPanel: (context) => GnPagesPanel(
+              actions: this,
+              pageMoved: _transformationController,
+              tab: gnPanels.pagesTab,
+              onTab: (tab) => setState(() => gnPanels.pagesTab = tab),
+            ),
+            onClosePages: _togglePages,
             child: SafeArea(top: false, child: canvas),
           ),
         ),
@@ -1856,15 +1908,17 @@ class EditorState extends State<Editor> implements GnSelectionActions {
                 actions: actions,
                 showTitleRow: !DynamicMaterialApp.isFullscreen,
                 tabs: _titleRow(),
-                onShowPages: _showPages,
+                onShowPages: _togglePages,
                 onAddPage: _showAddPage,
                 onStickers: _showStickers,
                 onMore: _showMenu,
                 // the bar changes height when the options row comes or goes
                 onToggleOptions: () => setState(gnPanels.toggleOptions),
-                onToggleExport: gnPanels.toggleExport,
+                onShare: _showShare,
+                shareKey: _shareButton,
                 panels: gnPanels,
                 onPaste: pasteSelection,
+                onTextOptions: _applyTextOptions,
                 width: MediaQuery.sizeOf(context).width,
               ),
         body: body,
@@ -1989,7 +2043,9 @@ class EditorState extends State<Editor> implements GnSelectionActions {
     return ValueListenableBuilder(
       valueListenable: quillFocus,
       builder: (context, quill, _) {
-        if (quill == null || currentTool != Tool.textEditing) {
+        if (quill == null ||
+            currentTool != Tool.textEditing ||
+            !stows.gnTextLines.value) {
           return const SizedBox.shrink();
         }
         return Material(
@@ -2011,21 +2067,81 @@ class EditorState extends State<Editor> implements GnSelectionActions {
     );
   }
 
-  void _showPages() {
-    showDialog(
-      context: context,
-      builder: (context) => AdaptiveAlertDialog(
-        title: Text(t.editor.pages),
-        content: pageManager(context),
-        actions: const [],
+  void _togglePages() => setState(gnPanels.togglePages);
+
+  @override
+  void showPageMenu(BuildContext anchor, EditorPage page) async {
+    final index = coreInfo.pages.indexOf(page);
+    if (index < 0) return;
+    final action = await showGnDropdown<GnPageAction>(
+      anchor,
+      builder: (context) => GnPageMenu(
+        pageIndex: index,
+        pageCount: coreInfo.pages.length,
+        bookmarked: page.bookmarked,
+        inOutline: page.outlineTitle != null,
+        readOnly: coreInfo.readOnly,
+        hasBackgroundImage: page.backgroundImage != null,
+        hasContent: _kindsOn(page).isNotEmpty,
+        canDelete: canDeletePage(index),
+        documentIsEmpty: coreInfo.isEmpty,
+        watching: stows.loggedIn ? _watchServerTimer?.isActive ?? false : null,
       ),
     );
+    if (action == null || !mounted) return;
+    await pageAction(page, action);
+  }
+
+  @override
+  void showAddPageAtEnd(BuildContext anchor) => _showAddPage(anchor, at: .last);
+
+  @override
+  void movePage(EditorPage page, int to) {
+    final from = coreInfo.pages.indexOf(page);
+    if (coreInfo.readOnly || from < 0 || from == to) return;
+    setState(() {
+      coreInfo.pages.removeAt(from);
+      coreInfo.pages.insert(to, page);
+      _renumberPages();
+      // there is always a blank page at the end to go on writing
+      if (coreInfo.pages.last.isNotEmpty) {
+        createPage(coreInfo.pages.length - 1);
+      }
+      removeExcessPages();
+    });
+    _marksChanged();
+  }
+
+  @override
+  void toggleBookmark(EditorPage page) {
+    if (coreInfo.readOnly) return;
+    setState(() => page.bookmarked = !page.bookmarked);
+    _marksChanged();
+  }
+
+  @override
+  void editOutline(EditorPage page) => unawaited(_editOutline(page));
+
+  @override
+  void duplicatePages(Set<EditorPage> pages) {
+    // from the end, so the places of the others don't move
+    for (var i = coreInfo.pages.length - 1; i >= 0; i--) {
+      if (pages.contains(coreInfo.pages[i])) duplicatePage(i);
+    }
+  }
+
+  @override
+  void deletePages(Set<EditorPage> pages) {
+    for (var i = coreInfo.pages.length - 1; i >= 0; i--) {
+      if (pages.contains(coreInfo.pages[i]) && canDeletePage(i)) deletePage(i);
+    }
   }
 
   /// Asks for the paper of a new page, or of the one at [pageIndex].
   Future<GnPaperChoice?> _askPaper({
     required bool adding,
     required int pageIndex,
+    GnInsertAt at = .after,
   }) {
     final page = coreInfo.pages[pageIndex];
     return showDialog<GnPaperChoice>(
@@ -2037,61 +2153,109 @@ class EditorState extends State<Editor> implements GnSelectionActions {
           constraints: const BoxConstraints(maxWidth: 400),
           child: GnPaperPanel(
             adding: adding,
+            initialAt: at,
             pattern: coreInfo.backgroundPattern,
             color: coreInfo.backgroundColor,
             pageSize: page.size,
             canResize: adding || page.isEmpty,
             lineHeight: coreInfo.lineHeight,
             lineThickness: coreInfo.lineThickness,
-            canImportPdf: Editor.canRasterPdf,
           ),
         ),
       ),
     );
   }
 
-  /// Template and color belong to the whole document.
+  /// Template, lines and color belong to the whole document.
   void _applyPaper(GnPaperChoice choice, int pageIndex) {
+    // these aren't in the undo history, but must be saved all the same
+    if (coreInfo.backgroundColor != choice.color ||
+        coreInfo.lineHeight != choice.lineHeight ||
+        coreInfo.lineThickness != choice.lineThickness) {
+      history.markUnsaved();
+    }
     coreInfo.backgroundColor = choice.color;
+    coreInfo.lineHeight = choice.lineHeight;
+    coreInfo.lineThickness = choice.lineThickness;
+    stows.lastLineHeight.value = choice.lineHeight;
+    stows.lastLineThickness.value = choice.lineThickness;
+
     final previous = coreInfo.backgroundPattern;
-    if (previous == choice.pattern) return;
-    coreInfo.backgroundPattern = choice.pattern;
-    stows.lastBackgroundPattern.value = choice.pattern;
-    history.recordChange(
-      HistoricBackgroundPatternChange(
-        pageIndex: pageIndex,
-        change: Change(previous: previous, current: choice.pattern),
-      ),
-    );
+    if (previous != choice.pattern) {
+      coreInfo.backgroundPattern = choice.pattern;
+      stows.lastBackgroundPattern.value = choice.pattern;
+      history.recordChange(
+        HistoricBackgroundPatternChange(
+          pageIndex: pageIndex,
+          change: Change(previous: previous, current: choice.pattern),
+        ),
+      );
+    }
+    autosaveAfterDelay();
   }
 
-  void _showAddPage() async {
+  /// Where a new page goes, next to the page at [index].
+  int _insertionIndex(GnInsertAt at, int index) => switch (at) {
+    .before => index,
+    .after => index + 1,
+    // before the blank page that is always at the end
+    .last => coreInfo.pages.length - (coreInfo.pages.last.isDisposable ? 1 : 0),
+  };
+
+  @override
+  void scrollToPage(int pageIndex) => CanvasGestureDetector.scrollToPage(
+    pageIndex: pageIndex,
+    pages: coreInfo.pages,
+    screenWidth: MediaQuery.sizeOf(context).width,
+    transformationController: _transformationController,
+  );
+
+  /// Adds a blank page and goes to it. Returns where it was put.
+  int _addPage(GnInsertAt at, int index, Size size) {
+    final newIndex = _insertionIndex(at, index);
+    insertPageAfter(newIndex - 1, size: size);
+    scrollToPage(newIndex);
+    return newIndex;
+  }
+
+  void _showAddPage(BuildContext anchor, {GnInsertAt at = .after}) async {
     if (coreInfo.readOnly) return;
     final index = currentPageIndex;
-    final choice = await _askPaper(adding: true, pageIndex: index);
+    final page = coreInfo.pages[index];
+    final choice = await showGnDropdown<GnAddPageChoice>(
+      anchor,
+      builder: (context) => GnAddPageMenu(
+        initialAt: at,
+        pattern: coreInfo.backgroundPattern,
+        color: coreInfo.backgroundColor,
+        pageSize: page.size,
+        lineHeight: coreInfo.lineHeight,
+        lineThickness: coreInfo.lineThickness,
+        canImportPdf: Editor.canRasterPdf,
+      ),
+    );
     if (choice == null || !mounted || coreInfo.readOnly) return;
 
-    if (choice.pickImage || choice.importPdf) {
-      await (choice.pickImage ? _pickPhotos() : importPdf());
-      return;
+    switch (choice.kind) {
+      case .current:
+        _addPage(choice.at, index, page.size);
+      case .templates:
+        final paper = await _askPaper(
+          adding: true,
+          pageIndex: index,
+          at: choice.at,
+        );
+        if (paper == null || !mounted || coreInfo.readOnly) return;
+        setState(() => _applyPaper(paper, index));
+        _addPage(paper.at, index, paper.size);
+      case .image:
+        // only add the page once there is something to put on it
+        final photos = await _pickPhotosWithFilePicker();
+        if (photos.isEmpty || !mounted || coreInfo.readOnly) return;
+        await _pickPhotos(photos, _addPage(choice.at, index, page.size));
+      case .pdf:
+        await importPdf(at: _insertionIndex(choice.at, index));
     }
-
-    final newIndex = switch (choice.at) {
-      .before => index,
-      .after => index + 1,
-      // before the blank page that is always at the end
-      .last => coreInfo.pages.length - (coreInfo.pages.last.isEmpty ? 1 : 0),
-    };
-    setState(() {
-      _applyPaper(choice, index);
-      insertPageAfter(newIndex - 1, size: choice.size);
-    });
-    CanvasGestureDetector.scrollToPage(
-      pageIndex: newIndex,
-      pages: coreInfo.pages,
-      screenWidth: MediaQuery.sizeOf(context).width,
-      transformationController: _transformationController,
-    );
   }
 
   void _showChangeTemplate() async {
@@ -2106,11 +2270,17 @@ class EditorState extends State<Editor> implements GnSelectionActions {
       if (page.isEmpty && choice.size != page.size) {
         // also resize the blank pages that follow it
         for (var i = index; i < coreInfo.pages.length; i++) {
-          if (!coreInfo.pages[i].isEmpty) continue;
-          final resized = EditorPage(size: choice.size);
+          final old = coreInfo.pages[i];
+          if (!old.isEmpty) continue;
+          final resized = EditorPage(
+            size: choice.size,
+            bookmarked: old.bookmarked,
+            outlineTitle: old.outlineTitle,
+          );
           coreInfo.pages[i] = resized;
           listenToQuillChanges(resized.quill, i);
         }
+        history.markUnsaved();
       }
       autosaveAfterDelay();
     });
@@ -2198,7 +2368,6 @@ class EditorState extends State<Editor> implements GnSelectionActions {
   /// The state of the tools, as built last.
   Toolbar? _actions;
 
-  @override
   void pasteSelection() {
     if (coreInfo.readOnly || GnClipboard.isEmpty) return;
     final pageIndex = currentPageIndex;
@@ -2246,10 +2415,13 @@ class EditorState extends State<Editor> implements GnSelectionActions {
             onLoad: () => setState(() {}),
             assetCache: coreInfo.assetCache,
           )
-        else if (_clipboardNote == coreInfo.filePath)
+        else if (image is TextBoxImage || _clipboardNote == coreInfo.filePath)
           image.copy()
             ..id = coreInfo.nextImageId++
             ..pageIndex = pageIndex
+            ..onMoveImage = onMoveImage
+            ..onDeleteImage = onDeleteImage
+            ..onMiscChange = autosaveAfterDelay
             ..dstRect = image.dstRect.shift(shift),
     ];
 
@@ -2315,6 +2487,7 @@ class EditorState extends State<Editor> implements GnSelectionActions {
     List<Stroke> strokes,
     List<Stroke> current,
     Map<EditorImage, Rect> images,
+    Map<TextBoxImage, double> fontSizes,
     Path path,
   })?
   _resize;
@@ -2332,6 +2505,10 @@ class EditorState extends State<Editor> implements GnSelectionActions {
       strokes: [...selection.strokes],
       current: [...selection.strokes],
       images: {for (final image in selection.images) image: image.dstRect},
+      fontSizes: {
+        for (final box in selection.images.whereType<TextBoxImage>())
+          box: box.fontSize,
+      },
       path: selection.path,
     );
   }
@@ -2361,6 +2538,9 @@ class EditorState extends State<Editor> implements GnSelectionActions {
     selection.strokes
       ..clear()
       ..addAll(resize.current);
+    for (final MapEntry(key: box, value: size) in resize.fontSizes.entries) {
+      box.fontSize = size * factor;
+    }
     for (final MapEntry(key: image, value: rect) in resize.images.entries) {
       image.dstRect = Rect.fromPoints(
         resize.origin + (rect.topLeft - resize.origin) * factor,
@@ -2387,9 +2567,159 @@ class EditorState extends State<Editor> implements GnSelectionActions {
           for (final MapEntry(key: image, value: rect) in resize.images.entries)
             image: Change(previous: rect, current: image.dstRect),
         },
+        fontSizes: {
+          for (final MapEntry(key: box, value: size)
+              in resize.fontSizes.entries)
+            box: Change(previous: size, current: box.fontSize),
+        },
       ),
     );
     autosaveAfterDelay();
+  }
+
+  /// The box being typed into.
+  @override
+  TextBoxImage? get typing => _typing;
+  TextBoxImage? _typing;
+
+  /// What it was like before; null for a new one.
+  GnTextLook? _typingFrom;
+
+  @override
+  void tapPage(int pageIndex, Offset position) {
+    // the first tap elsewhere only finishes the box in hand
+    if (_typing != null) return finishTyping();
+    if (coreInfo.readOnly) return;
+    final page = coreInfo.pages[pageIndex];
+    final fontSize = TextBoxImage.sizes[stows.gnTextSize.value];
+    final width = min(TextBoxImage.defaultWidth, page.size.width - 16);
+    final box = TextBoxImage(
+      id: coreInfo.nextImageId++,
+      assetCache: coreInfo.assetCache,
+      pageIndex: pageIndex,
+      pageSize: page.size,
+      onMoveImage: onMoveImage,
+      onDeleteImage: onDeleteImage,
+      onMiscChange: autosaveAfterDelay,
+      // the first line goes where the page was tapped
+      position: Offset(
+        (position.dx - TextBoxImage.padding).clamp(
+          8,
+          max(8, page.size.width - width - 8),
+        ),
+        max(0, position.dy - TextBoxImage.padding - fontSize * 0.625),
+      ),
+      width: width,
+      fontSize: fontSize,
+      color: Color(stows.gnTextColor.value),
+    );
+    setState(() {
+      page.images.add(box);
+      _typing = box;
+      _typingFrom = null;
+    });
+  }
+
+  @override
+  void editBox(TextBoxImage box) {
+    if (coreInfo.readOnly) return;
+    setState(() {
+      _finishTyping();
+      _typing = box;
+      _typingFrom = box.look;
+    });
+  }
+
+  @override
+  void typed() {
+    // not in the undo history until the box is finished, but to be saved
+    history.markUnsaved();
+    autosaveAfterDelay();
+  }
+
+  @override
+  void finishTyping() => setState(_finishTyping);
+
+  /// Keeps what was typed; an empty box goes away.
+  void _finishTyping() {
+    final box = _typing;
+    if (box == null) return;
+    final from = _typingFrom;
+    _typing = _typingFrom = null;
+    if (box.isBlank) {
+      coreInfo.pages[box.pageIndex].images.remove(box);
+      if (from != null) {
+        // emptied: undo brings it back with its old words
+        box.look = from;
+        history.recordChange(HistoricDelete(strokes: [], images: [box]));
+      }
+      removeExcessPages();
+    } else if (from == null) {
+      createPage(box.pageIndex);
+      history.recordChange(HistoricAdd(strokes: [], images: [box]));
+    } else if (from != box.look) {
+      history.recordChange(
+        HistoricTextChange(
+          box: box,
+          change: Change(previous: from, current: box.look),
+        ),
+      );
+    }
+    autosaveAfterDelay();
+  }
+
+  @override
+  void deleteBox(TextBoxImage box) => setState(() {
+    // a new box has never been written down, so it just goes
+    final isNew = _typing == box && _typingFrom == null;
+    if (_typing == box) _typing = _typingFrom = null;
+    coreInfo.pages[box.pageIndex].images.remove(box);
+    if (!isNew) {
+      history.recordChange(HistoricDelete(strokes: [], images: [box]));
+    }
+    removeExcessPages();
+    autosaveAfterDelay();
+  });
+
+  @override
+  void boxMoved(TextBoxImage box, Rect before) {
+    // a new box is written down as it is when finished
+    if (_typing == box && _typingFrom == null) return;
+    final rect = box.dstRect;
+    onMoveImage(
+      box,
+      Rect.fromLTRB(
+        rect.left - before.left,
+        rect.top - before.top,
+        rect.right - before.right,
+        rect.bottom - before.bottom,
+      ),
+    );
+  }
+
+  @override
+  void revealBy(double pixels) {
+    _transformationController.value = Matrix4.translationValues(0, -pixels, 0)
+      ..multiply(_transformationController.value);
+  }
+
+  /// The size, color or way of typing was picked in the strip.
+  void _applyTextOptions() {
+    if (stows.gnTextLines.value) {
+      _finishTyping();
+      quillFocus.value = coreInfo.pages[currentPageIndex].quill
+        ..focusNode.requestFocus();
+    } else {
+      for (final page in coreInfo.pages) {
+        page.quill.focusNode.unfocus();
+      }
+      if (_typing case final box?) {
+        box.fontSize = TextBoxImage.sizes[stows.gnTextSize.value];
+        box.color = Color(stows.gnTextColor.value);
+        typed();
+      }
+    }
+    setState(() {});
   }
 
   /// Strokes and images remember their page number,
@@ -2446,30 +2776,205 @@ class EditorState extends State<Editor> implements GnSelectionActions {
     });
   }
 
-  void _showMenu() {
-    showModalBottomSheet(
-      context: context,
-      builder: (context) => Column(
-        mainAxisSize: .min,
-        children: [
-          if (!coreInfo.readOnly)
-            ListTile(
-              key: const Key('gn-change-template'),
-              leading: const Icon(Icons.auto_awesome_mosaic_outlined),
-              title: const Text('Cambiar plantilla'),
-              onTap: () {
-                Navigator.of(context).pop();
-                _showChangeTemplate();
-              },
-            ),
-          Flexible(child: bottomSheet(context)),
-        ],
-      ),
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: ColorScheme.of(context).surface,
-      constraints: const BoxConstraints(maxWidth: 500),
+  final _shareButton = GlobalKey();
+
+  void _showShare() async {
+    final anchor = _shareButton.currentContext;
+    if (anchor == null) return;
+    final action = await showGnDropdown<GnShareAction>(
+      anchor,
+      // Linux has nowhere to share a file to
+      builder: (context) =>
+          GnShareMenu(canSend: Theme.of(context).platform != .linux),
     );
+    if (action == null || !mounted) return;
+
+    switch (action) {
+      case .send:
+        final bytes = await _renderPdf();
+        if (bytes == null || !mounted) return;
+        await FileManager.shareFile('${coreInfo.fileName}.pdf', bytes);
+      case .pdf:
+        final bytes = await _renderPdf();
+        if (bytes == null) return;
+        await FileManager.saveFileAs('${coreInfo.fileName}.pdf', bytes);
+      case .png:
+        await exportAsPng(context);
+      case .sba:
+        await exportAsSba(context);
+    }
+  }
+
+  /// Draws the PDF, showing that something is happening: it can take a while.
+  Future<Uint8List?> _renderPdf() async {
+    if (!mounted) return null;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final progress = DialogRoute<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) =>
+          const Center(child: AdaptiveCircularProgressIndicator()),
+    );
+    unawaited(navigator.push(progress));
+    try {
+      final pdf = await EditorExporter.generatePdf(coreInfo, context);
+      return await pdf.save();
+    } finally {
+      navigator.removeRoute(progress);
+    }
+  }
+
+  void _showMenu(BuildContext anchor) =>
+      showPageMenu(anchor, coreInfo.pages[currentPageIndex]);
+
+  /// Does what was chosen for [page] in a menu.
+  Future<void> pageAction(EditorPage page, GnPageAction action) async {
+    final index = coreInfo.pages.indexOf(page);
+    if (index < 0) return;
+
+    switch (action) {
+      case .bookmark:
+        toggleBookmark(page);
+      case .outline:
+        await _editOutline(page);
+      case .duplicate:
+        duplicatePage(index);
+        scrollToPage(index + 1);
+      case .template:
+        _showChangeTemplate();
+      case .goTo:
+        final number = await showGnGoToPageDialog(
+          context,
+          pageCount: coreInfo.pages.length,
+        );
+        if (number != null && mounted) scrollToPage(number - 1);
+      case .background:
+        await _showBackground(page);
+      case .deleteItems:
+        final kinds = await showGnDeleteItemsDialog(
+          context,
+          present: _kindsOn(page),
+        );
+        if (kinds != null && mounted) deletePageItems(page, kinds);
+      case .clear:
+        deletePageItems(page, GnItemKind.values.toSet());
+      case .delete:
+        deletePage(index);
+      case .clearAll:
+        clearAllPages();
+      case .watchServer:
+        _setWatchingServer(!(_watchServerTimer?.isActive ?? false));
+    }
+  }
+
+  /// Bookmarks and the outline aren't undone, but must be saved.
+  void _marksChanged() {
+    history.markUnsaved();
+    autosaveAfterDelay();
+  }
+
+  Future<void> _editOutline(EditorPage page) async {
+    if (coreInfo.readOnly) return;
+    final title = await showGnOutlineDialog(
+      context,
+      title: page.outlineTitle,
+      pageNumber: coreInfo.pages.indexOf(page) + 1,
+    );
+    if (title == null || !mounted || coreInfo.readOnly) return;
+    setState(() => page.outlineTitle = title.isEmpty ? null : title);
+    _marksChanged();
+  }
+
+  static GnItemKind _kindOf(Stroke stroke) =>
+      stroke.toolId == .highlighter ? .highlighter : .ink;
+
+  static Set<GnItemKind> _kindsOn(EditorPage page) => {
+    for (final stroke in page.strokes) _kindOf(stroke),
+    if (page.images.any((image) => image is! TextBoxImage)) .images,
+    if (!page.quill.controller.document.isEmpty() ||
+        page.images.any((image) => image is TextBoxImage))
+      .text,
+  };
+
+  /// Deletes everything of these [kinds] from [page].
+  void deletePageItems(EditorPage page, Set<GnItemKind> kinds) {
+    if (coreInfo.readOnly) return;
+    final strokes = [
+      for (final stroke in page.strokes)
+        if (kinds.contains(_kindOf(stroke))) stroke,
+    ];
+    final images = <EditorImage>[
+      for (final image in page.images)
+        if (kinds.contains(
+          image is TextBoxImage ? GnItemKind.text : GnItemKind.images,
+        ))
+          image,
+    ];
+    final text = page.quill.controller.document;
+    final erasesText = kinds.contains(GnItemKind.text) && !text.isEmpty();
+
+    setState(() {
+      if (strokes.isNotEmpty || images.isNotEmpty) {
+        strokes.forEach(page.strokes.remove);
+        images.forEach(page.images.remove);
+        history.recordChange(HistoricDelete(strokes: strokes, images: images));
+      }
+      if (erasesText) {
+        // recorded in the history by the listener of the text
+        page.quill.controller.replaceText(
+          0,
+          text.length - 1,
+          '',
+          const TextSelection.collapsed(offset: 0),
+        );
+      } else {
+        removeExcessPages();
+      }
+      page.redrawStrokes();
+    });
+    autosaveAfterDelay();
+  }
+
+  Future<void> _showBackground(EditorPage page) => showModalBottomSheet(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    constraints: const BoxConstraints(maxWidth: 500),
+    builder: (context) => GnBackgroundSheet(
+      invert:
+          stows.editorAutoInvert.value && Theme.brightnessOf(context) == .dark,
+      coreInfo: coreInfo,
+      page: page,
+      onChanged: () => setState(_marksChanged),
+      onRemove: () => setState(() {
+        final image = page.backgroundImage;
+        if (image == null) return;
+        page.images.add(image);
+        page.backgroundImage = null;
+        _marksChanged();
+      }),
+    ),
+  );
+
+  void _setWatchingServer(bool watch) {
+    if (watch) {
+      _watchServerTimer ??= Timer.periodic(
+        const Duration(seconds: 5),
+        (_) => _refreshCurrentNote(),
+      );
+      if (coreInfo.readOnlyReason != .watchingServer) {
+        assert(coreInfo.readOnlyReason == null);
+        coreInfo.readOnlyReason = .watchingServer;
+        if (mounted) setState(() {});
+      }
+    } else {
+      _watchServerTimer?.cancel();
+      _watchServerTimer = null;
+      if (coreInfo.readOnlyReason == .watchingServer) {
+        coreInfo.readOnlyReason = null;
+        if (mounted) setState(() {});
+      }
+    }
   }
 
   void snackBarNeedsToSaveBeforeExiting() {
@@ -2477,86 +2982,6 @@ class EditorState extends State<Editor> implements GnSelectionActions {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(t.editor.needsToSaveBeforeExiting)));
-  }
-
-  Widget bottomSheet(BuildContext context) {
-    final Brightness brightness = Theme.brightnessOf(context);
-    final invert = stows.editorAutoInvert.value && brightness == .dark;
-    final int currentPageIndex = this.currentPageIndex;
-
-    return EditorBottomSheet(
-      invert: invert,
-      coreInfo: coreInfo,
-      currentPageIndex: currentPageIndex,
-      setBackgroundPattern: (pattern) => setState(() {
-        if (coreInfo.readOnly) return;
-        final previous = coreInfo.backgroundPattern;
-        coreInfo.backgroundPattern = pattern;
-        stows.lastBackgroundPattern.value = pattern;
-        history.recordChange(
-          HistoricBackgroundPatternChange(
-            pageIndex: currentPageIndex,
-            change: Change(previous: previous, current: pattern),
-          ),
-        );
-        autosaveAfterDelay();
-      }),
-      setLineHeight: (lineHeight) => setState(() {
-        if (coreInfo.readOnly) return;
-        coreInfo.lineHeight = lineHeight;
-        stows.lastLineHeight.value = lineHeight;
-        autosaveAfterDelay();
-      }),
-      setLineThickness: (lineThickness) => setState(() {
-        if (coreInfo.readOnly) return;
-        coreInfo.lineThickness = lineThickness;
-        stows.lastLineThickness.value = lineThickness;
-        autosaveAfterDelay();
-      }),
-      removeBackgroundImage: () => setState(() {
-        if (coreInfo.readOnly) return;
-
-        final page = coreInfo.pages[currentPageIndex];
-        if (page.backgroundImage == null) return;
-        page.images.add(page.backgroundImage!);
-        page.backgroundImage = null;
-
-        autosaveAfterDelay();
-      }),
-      redrawImage: () => setState(() {}),
-      clearPage: () {
-        clearPage(currentPageIndex);
-      },
-      clearAllPages: clearAllPages,
-      redrawAndSave: () => setState(() {
-        if (coreInfo.readOnly) return;
-        autosaveAfterDelay();
-      }),
-      pickPhotos: _pickPhotos,
-      importPdf: importPdf,
-      canRasterPdf: Editor.canRasterPdf,
-      getIsWatchingServer: () => _watchServerTimer?.isActive ?? false,
-      setIsWatchingServer: (bool watch) {
-        if (watch) {
-          _watchServerTimer ??= Timer.periodic(
-            const Duration(seconds: 5),
-            (_) => _refreshCurrentNote(),
-          );
-          if (coreInfo.readOnlyReason != .watchingServer) {
-            assert(coreInfo.readOnlyReason == null);
-            coreInfo.readOnlyReason = .watchingServer;
-            if (mounted) setState(() {});
-          }
-        } else {
-          _watchServerTimer?.cancel();
-          _watchServerTimer = null;
-          if (coreInfo.readOnlyReason == .watchingServer) {
-            coreInfo.readOnlyReason = null;
-            if (mounted) setState(() {});
-          }
-        }
-      },
-    );
   }
 
   Widget pageBuilder(BuildContext context, int pageIndex) {
@@ -2568,7 +2993,13 @@ class EditorState extends State<Editor> implements GnSelectionActions {
       path: coreInfo.filePath,
       page: page,
       pageIndex: pageIndex,
-      textEditing: currentTool == Tool.textEditing,
+      textEditing: currentTool == Tool.textEditing && stows.gnTextLines.value,
+      textBoxes:
+          currentTool == Tool.textEditing &&
+              !stows.gnTextLines.value &&
+              !coreInfo.readOnly
+          ? this
+          : null,
       coreInfo: coreInfo,
       currentStroke: currentStroke,
       currentStrokeDetectedShape:
@@ -2600,58 +3031,47 @@ class EditorState extends State<Editor> implements GnSelectionActions {
     );
   }
 
-  Widget pageManager(BuildContext context) {
-    return EditorPageManager(
-      coreInfo: coreInfo,
-      currentPageIndex: currentPageIndex,
-      redrawAndSave: () => setState(() {
-        if (coreInfo.readOnly) return;
-        autosaveAfterDelay();
-      }),
-      insertPageAfter: insertPageAfter,
-      duplicatePage: (int pageIndex) => setState(() {
-        if (coreInfo.readOnly) return;
-        final page = coreInfo.pages[pageIndex];
-        final newPage = page.copyWith(
-          strokes: page.strokes
-              .map((stroke) => stroke.copy()..pageIndex += 1)
-              .toList(),
-          images: page.images
-              .map((image) => image.copy()..pageIndex += 1)
-              .toList(),
-          quill: QuillStruct(
-            controller: flutter_quill.QuillController(
-              document: flutter_quill.Document.fromDelta(
-                page.quill.controller.document.toDelta(),
-              ),
-              selection: const TextSelection.collapsed(offset: 0),
-            ),
-            focusNode: FocusNode(debugLabel: 'Quill Focus Node'),
+  void duplicatePage(int pageIndex) => setState(() {
+    if (coreInfo.readOnly) return;
+    final page = coreInfo.pages[pageIndex];
+    final newPage = page.copyWith(
+      strokes: page.strokes
+          .map((stroke) => stroke.copy()..pageIndex += 1)
+          .toList(),
+      images: page.images.map((image) => image.copy()..pageIndex += 1).toList(),
+      quill: QuillStruct(
+        controller: flutter_quill.QuillController(
+          document: flutter_quill.Document.fromDelta(
+            page.quill.controller.document.toDelta(),
           ),
-          backgroundImage: page.backgroundImage?.copy()?..pageIndex += 1,
-        );
-        coreInfo.pages.insert(pageIndex + 1, newPage);
-        _renumberPages();
-        listenToQuillChanges(newPage.quill, pageIndex + 1);
-        history.recordChange(
-          HistoricPageInsert(pageIndex: pageIndex + 1, page: newPage),
-        );
-        autosaveAfterDelay();
-      }),
-      clearPage: clearPage,
-      deletePage: (int pageIndex) => setState(() {
-        if (coreInfo.readOnly) return;
-        final page = coreInfo.pages.removeAt(pageIndex);
-        createPage(pageIndex - 1);
-        _renumberPages();
-        history.recordChange(
-          HistoricPageDelete(pageIndex: pageIndex, page: page),
-        );
-        autosaveAfterDelay();
-      }),
-      transformationController: _transformationController,
+          selection: const TextSelection.collapsed(offset: 0),
+        ),
+        focusNode: FocusNode(debugLabel: 'Quill Focus Node'),
+      ),
+      backgroundImage: page.backgroundImage?.copy()?..pageIndex += 1,
     );
-  }
+    coreInfo.pages.insert(pageIndex + 1, newPage);
+    _renumberPages();
+    listenToQuillChanges(newPage.quill, pageIndex + 1);
+    history.recordChange(
+      HistoricPageInsert(pageIndex: pageIndex + 1, page: newPage),
+    );
+    autosaveAfterDelay();
+  });
+
+  /// The blank page at the end stays.
+  bool canDeletePage(int pageIndex) =>
+      !(pageIndex == coreInfo.pages.length - 1 &&
+          coreInfo.pages[pageIndex].isDisposable);
+
+  void deletePage(int pageIndex) => setState(() {
+    if (coreInfo.readOnly) return;
+    final page = coreInfo.pages.removeAt(pageIndex);
+    createPage(pageIndex - 1);
+    _renumberPages();
+    history.recordChange(HistoricPageDelete(pageIndex: pageIndex, page: page));
+    autosaveAfterDelay();
+  });
 
   void insertPageAfter(int pageIndex, {Size? size}) => setState(() {
     if (coreInfo.readOnly) return;
@@ -2733,17 +3153,56 @@ class EditorState extends State<Editor> implements GnSelectionActions {
 
   late int _lastCurrentPageIndex = coreInfo.initialPageIndex ?? 0;
 
-  /// The index of the page that is currently centered on screen.
+  /// The index of the page that takes up most of the screen.
+  @override
   int get currentPageIndex {
     if (!mounted) return _lastCurrentPageIndex;
 
-    final screenWidth = MediaQuery.sizeOf(context).width;
+    final screen = MediaQuery.sizeOf(context);
+    final transformation = _transformationController.value;
+    final scale = transformation.approxScale;
+    final viewTop = -transformation.getTranslation().y / scale;
+    final viewHeight =
+        _canvasGestureDetectorKey.currentState?.containerBounds.maxHeight ??
+        screen.height;
 
-    return _lastCurrentPageIndex = getPageIndexFromScrollPosition(
-      scrollY: -scrollY,
-      screenWidth: screenWidth,
+    return _lastCurrentPageIndex = getMostVisiblePage(
+      viewTop: viewTop,
+      viewBottom: viewTop + viewHeight / scale,
+      screenWidth: screen.width,
       pages: coreInfo.pages,
     );
+  }
+
+  /// The page with the most of it between [viewTop] and [viewBottom].
+  @visibleForTesting
+  static int getMostVisiblePage({
+    required double viewTop,
+    required double viewBottom,
+    required double screenWidth,
+    required List<EditorPage> pages,
+  }) {
+    var best = 0;
+    var bestShown = 0.0;
+    var top = 0.0;
+    for (var i = 0; i < pages.length; i++) {
+      // where the next page starts
+      final bottom = CanvasGestureDetector.getTopOfPage(
+        pageIndex: i + 1,
+        pages: pages,
+        screenWidth: screenWidth,
+      );
+      final shown = min(bottom, viewBottom) - max(top, viewTop);
+      // of two shown alike, the first
+      if (shown > bestShown + 0.5) {
+        best = i;
+        bestShown = shown;
+      }
+      top = bottom;
+    }
+    // scrolled past the end
+    if (viewTop >= top) return pages.length - 1;
+    return best;
   }
 
   @visibleForTesting

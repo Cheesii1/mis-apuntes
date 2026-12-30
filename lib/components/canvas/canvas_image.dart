@@ -211,7 +211,10 @@ class _CanvasImageState extends State<CanvasImage> {
           if (!widget.readOnly)
             for (double x = -20; x <= 20; x += 20)
               for (double y = -20; y <= 20; y += 20)
-                if (x != 0 || y != 0) // ignore (0,0)
+                // only the width of a box of text can be chosen
+                if (widget.image is TextBoxImage
+                    ? x != 0 && y == 0
+                    : x != 0 || y != 0) // ignore (0,0)
                   _CanvasImageResizeHandle(
                     active: active,
                     position: Offset(x, y),
