@@ -59,13 +59,34 @@ class CanvasPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final canvasRect = Offset.zero & size;
 
+    // ink never shows beyond the paper, not even half a thick line
+    canvas.save();
+    canvas.clipRect(canvasRect);
     _drawHighlighterStrokes(canvas, canvasRect);
     _drawNonHighlighterStrokes(canvas);
     for (final stroke in laserStrokes) _drawLaserStroke(canvas, stroke);
     _drawCurrentStroke(canvas);
     _drawDetectedShape(canvas);
+    canvas.restore();
     _drawSelection(canvas);
+    _drawEraser(canvas);
     _drawPageIndicator(canvas, size);
+  }
+
+  /// A ring as big as what the eraser rubs out, seen on any paper.
+  void _drawEraser(Canvas canvas) {
+    final cursor = page.eraserCursor;
+    if (cursor == null) return;
+    canvas.drawCircle(
+      cursor.at,
+      cursor.radius,
+      Paint()..color = Colors.grey.withValues(alpha: 0.18),
+    );
+    final ring = Paint()
+      ..style = .stroke
+      ..strokeWidth = 1.5 / max(currentScale, 0.1)
+      ..color = _darkPaper ? Colors.white : Colors.black54;
+    canvas.drawCircle(cursor.at, cursor.radius, ring);
   }
 
   @override

@@ -56,6 +56,10 @@ class EditorPage extends ChangeNotifier implements HasSize {
 
   final List<Stroke> strokes;
   final List<LaserStroke> laserStrokes;
+
+  /// Where the eraser is on this page, to show what it will rub out.
+  /// It is only on screen: never saved.
+  ({Offset at, double radius})? eraserCursor;
   final List<EditorImage> images;
   final QuillStruct quill;
 

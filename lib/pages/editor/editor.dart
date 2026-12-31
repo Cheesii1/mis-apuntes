@@ -18,6 +18,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
+import 'package:saber/data/goodnotes/page_bounds.dart';
 import 'package:saber/data/goodnotes/open_document.dart';
 import 'package:saber/components/canvas/_asset_cache.dart';
 import 'package:saber/components/canvas/_stroke.dart';
@@ -224,6 +225,74 @@ class EditorState extends State<Editor>
   /// used since the stylus rear-end and stylus button currently act the same.
   /// If we add customized button bindings, we may have to separate this again.
   var stylusButtonWasPressed = false;
+
+  /// Pieces of the stroke being drawn, cut where the pen left the page.
+  final _pieces = <Stroke>[];
+
+  /// Where the pen is while it is off the page.
+  Offset? _offPage;
+
+  /// Draws on, keeping the ink on the page: it stops at the edge and goes on
+  /// from there when the pen comes back.
+  void _drawOnPage(Pen pen, EditorPage page, Offset position) {
+    // a figure is pulled to size, so it stops growing at the edge
+    if (pen is ShapePen || pen is GnShapeTool) {
+      pen.onDragUpdate(gnClampToPage(position, page.size), currentPressure);
+      return;
+    }
+    final inside = gnOnPage(position, page.size);
+    if (_offPage case final from?) {
+      if (!inside) {
+        _offPage = position;
+        return;
+      }
+      _offPage = null;
+      pen.onDragStart(
+        gnPageEdge(position, from, page.size),
+        page,
+        dragPageIndex!,
+        currentPressure,
+      );
+      pen.onDragUpdate(position, currentPressure);
+    } else if (inside) {
+      pen.onDragUpdate(position, currentPressure);
+    } else {
+      pen.onDragUpdate(
+        gnPageEdge(previousPosition, position, page.size),
+        currentPressure,
+      );
+      _hold.cancel();
+      final piece = pen.onDragEnd();
+      if (piece != null && !piece.isEmpty) {
+        page.insertStroke(piece);
+        _pieces.add(piece);
+      }
+      _offPage = position;
+    }
+  }
+
+  /// Shows the eraser ring at [position] of [page], or nowhere.
+  void _showEraser(EditorPage page, Offset? position) {
+    final tool = currentTool;
+    page.eraserCursor = position == null || tool is! Eraser
+        ? null
+        : (at: position, radius: tool.size);
+    page.redrawStrokes();
+  }
+
+  /// The pen or the mouse is over the canvas without touching it.
+  void onHoverAt(Offset? global) {
+    final index = global == null || currentTool is! Eraser
+        ? null
+        : onWhichPageIsFocalPoint(global);
+    for (final (i, page) in coreInfo.pages.indexed) {
+      if (i == index) {
+        _showEraser(page, page.renderBox!.globalToLocal(global!));
+      } else if (page.eraserCursor != null) {
+        _showEraser(page, null);
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -722,6 +791,9 @@ class EditorState extends State<Editor>
     final page = coreInfo.pages[dragPageIndex!];
     final position = page.renderBox!.globalToLocal(details.focalPoint);
     history.canRedo = false;
+    _pieces.clear();
+    _offPage = null;
+    if (currentTool is Eraser) _showEraser(page, position);
 
     if (currentTool is Pen) {
       (currentTool as Pen).onDragStart(
@@ -781,12 +853,16 @@ class EditorState extends State<Editor>
     Offset position = page.renderBox!.globalToLocal(details.focalPoint);
     Offset offset = position - previousPosition;
 
+    if (currentTool is Eraser) _showEraser(page, position);
+
     if (currentTool is Pen) {
       if (_hold.shape == null) {
-        (currentTool as Pen).onDragUpdate(position, currentPressure);
-        _hold.moved(details.focalPoint);
+        _drawOnPage(currentTool as Pen, page, position);
+        if (_offPage == null && _pieces.isEmpty) {
+          _hold.moved(details.focalPoint);
+        }
       } else if (Pen.currentStroke case final stroke?) {
-        _hold.resize(stroke, position);
+        _hold.resize(stroke, gnClampToPage(position, page.size));
       }
       page.redrawStrokes();
     } else if (currentTool is Eraser && (currentTool as Eraser).partial) {
@@ -945,6 +1021,21 @@ class EditorState extends State<Editor>
         final held = _hold.shape;
         _hold.cancel();
         if (held != null) newStroke = held;
+
+        // a stroke that left the page came out in pieces: one change for all
+        if (_pieces.isNotEmpty) {
+          if (newStroke != null && !newStroke.isEmpty) {
+            page.insertStroke(newStroke);
+            _pieces.add(newStroke);
+          }
+          createPage(dragPageIndex!);
+          history.recordChange(HistoricAdd(strokes: [..._pieces], images: []));
+          _pieces.clear();
+          _offPage = null;
+          page.redrawStrokes();
+          return;
+        }
+        _offPage = null;
         if (newStroke == null) return;
         if (newStroke.isEmpty) return;
 
@@ -984,6 +1075,7 @@ class EditorState extends State<Editor>
         }
       } else if (currentTool is Eraser) {
         final eraser = currentTool as Eraser;
+        _showEraser(page, null);
         final erased = eraser.onDragEnd();
         final (removed, added) = eraser.takeRubbedOut();
         if (stylusButtonWasPressed || stows.disableEraserAfterUse.value) {
@@ -1661,6 +1753,7 @@ class EditorState extends State<Editor>
       onDrawEnd: onDrawEnd,
       onHovering: onHovering,
       onHoveringEnd: onHoveringEnd,
+      onHoverAt: onHoverAt,
       onStylusButtonChanged: onStylusButtonChanged,
       updatePointerData: updatePointerData,
       undo: undo,
