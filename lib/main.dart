@@ -16,6 +16,7 @@ import 'package:saber/components/canvas/pencil_shader.dart';
 import 'package:saber/components/theming/dynamic_material_app.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
+import 'package:saber/data/goodnotes/finger_scroll.dart';
 import 'package:saber/data/goodnotes/open_document.dart';
 import 'package:saber/data/goodnotes/single_instance.dart';
 import 'package:saber/data/nextcloud/nc_http_overrides.dart';
@@ -114,6 +115,7 @@ Future<void> appRunner(List<String> args) async {
     stows.locale.waitUntilRead(),
     stows.url.waitUntilRead(),
     stows.allowInsecureConnections.waitUntilRead(),
+    gnSetFingerScroll(),
     PencilShader.init(),
   ]);
 

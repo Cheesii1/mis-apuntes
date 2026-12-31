@@ -1,4 +1,4 @@
 Novedades de esta versión:
 
-- La nube sube también los documentos con rutas muy largas. Actualiza todos tus aparatos para verlos en cada uno.
-- Ya no se vuelven a subir los mismos archivos cada vez que abres la aplicación.
+- En Android el dedo mueve las hojas y el lápiz escribe: desliza hacia arriba para bajar de página.
+- Si prefieres escribir con el dedo, apaga «Solo lápiz» en ⋯ > Preferencias. Entonces te mueves con dos dedos.

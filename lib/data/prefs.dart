@@ -256,6 +256,13 @@ class Stows {
     volatile: !_isOnMainIsolate,
   );
 
+  /// Whether [gnSetFingerScroll] has already made one finger scroll.
+  final gnFingerScrollSet = PlainStow(
+    'gnFingerScrollSet',
+    false,
+    volatile: !_isOnMainIsolate,
+  );
+
   /// With the pencil only, a finger tap on a page starts typing there.
   final gnTapToType = PlainStow(
     'gnTapToType',
