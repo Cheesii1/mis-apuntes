@@ -26,6 +26,7 @@ Future<Color?> showGnColorPopup(
   required String title,
   required Color current,
   List<Color> presets = gnColorPresets,
+  VoidCallback? onRemove,
 }) => showDialog<Color>(
   context: context,
   barrierColor: Colors.black12,
@@ -34,7 +35,12 @@ Future<Color?> showGnColorPopup(
     insetPadding: const .fromLTRB(16, 120, 16, 16),
     child: SizedBox(
       width: 320,
-      child: GnColorPopup(title: title, current: current, presets: presets),
+      child: GnColorPopup(
+        title: title,
+        current: current,
+        presets: presets,
+        onRemove: onRemove,
+      ),
     ),
   ),
 );
@@ -46,11 +52,15 @@ class GnColorPopup extends StatefulWidget {
     required this.title,
     required this.current,
     this.presets = gnColorPresets,
+    this.onRemove,
   });
 
   final String title;
   final Color current;
   final List<Color> presets;
+
+  /// Takes the color being changed away, when it can be.
+  final VoidCallback? onRemove;
 
   @override
   State<GnColorPopup> createState() => _GnColorPopupState();
@@ -142,6 +152,18 @@ class _GnColorPopupState extends State<GnColorPopup> {
                 ),
               ],
             ),
+          if (widget.onRemove case final remove?) ...[
+            const SizedBox(height: 12),
+            TextButton.icon(
+              key: const Key('gn-color-remove'),
+              onPressed: () {
+                Navigator.of(context).pop();
+                remove();
+              },
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Quitar este color'),
+            ),
+          ],
         ],
       ),
     );

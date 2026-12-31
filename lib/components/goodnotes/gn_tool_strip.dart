@@ -2,8 +2,8 @@ import 'dart:math';
 
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:saber/components/goodnotes/gn_dropdown.dart';
 import 'package:saber/components/goodnotes/gn_color_popup.dart';
+import 'package:saber/components/goodnotes/gn_dropdown.dart';
 import 'package:saber/components/goodnotes/gn_pen_icon.dart';
 import 'package:saber/components/goodnotes/gn_pen_popup.dart';
 import 'package:saber/components/goodnotes/gn_style.dart';
@@ -140,25 +140,51 @@ class _GnToolStripState extends State<GnToolStrip> {
     final defaults = highlighter
         ? GnToolStrip._highlighterColors
         : GnToolStrip._inkColors;
-    if (saved.length != defaults.length) return defaults;
+    if (saved.isEmpty) return defaults;
     return [for (final argb in saved) Color(int.parse(argb))];
   }
 
-  /// Opens the palette for the dot at [index] and keeps what is picked there.
+  static void _saveSlots(bool highlighter, List<Color> colors) {
+    final stow = highlighter ? stows.gnHighlighterColors : stows.gnInkColors;
+    stow.value = [for (final color in colors) '${color.toARGB32()}'];
+  }
+
+  /// Opens the palette for the dot at [index], to change its color or to take
+  /// the dot away.
   Future<void> _customizeColor(Pen pen, int index) async {
     final highlighter = pen is Highlighter;
-    final colors = _slots(highlighter);
+    final colors = [..._slots(highlighter)];
     final picked = await showGnColorPopup(
       context,
       title: highlighter ? 'Color del subrayador' : 'Color del bolígrafo',
       current: colors[index],
+      onRemove: colors.length < 2
+          ? null
+          : () {
+              colors.removeAt(index);
+              _saveSlots(highlighter, colors);
+              _changed(() => actions.setColor(colors[max(index - 1, 0)]));
+            },
     );
     if (picked == null || !mounted) return;
-    final stow = highlighter ? stows.gnHighlighterColors : stows.gnInkColors;
-    stow.value = [
-      for (final (i, color) in colors.indexed)
-        '${(i == index ? picked : color).toARGB32()}',
-    ];
+    colors[index] = picked;
+    _saveSlots(highlighter, colors);
+    _changed(() => actions.setColor(picked));
+  }
+
+  /// One more dot, with a color of the user's choice.
+  Future<void> _addColor(Pen pen) async {
+    final picked = await showGnColorPopup(
+      context,
+      title: 'Añadir un color',
+      current: pen.color,
+    );
+    if (picked == null || !mounted) return;
+    final highlighter = pen is Highlighter;
+    final colors = _slots(highlighter);
+    if (!colors.any((c) => c.toARGB32() == picked.toARGB32())) {
+      _saveSlots(highlighter, [...colors, picked]);
+    }
     _changed(() => actions.setColor(picked));
   }
 
@@ -237,6 +263,13 @@ class _GnToolStripState extends State<GnToolStrip> {
               ? _customizeColor(pen, index)
               : actions.setColor(color),
         ),
+      IconButton(
+        key: const Key('gn-color-add'),
+        tooltip: 'Añadir un color',
+        onPressed: () => _addColor(pen),
+        style: _style(false, soft: true),
+        icon: const Icon(Symbols.add_circle_rounded, size: 24),
+      ),
     ];
   }
 
@@ -466,7 +499,7 @@ class _GnToolStripState extends State<GnToolStrip> {
             ),
           ),
         _divider,
-        for (final (index, color) in GnToolStrip._inkColors.indexed)
+        for (final (index, color) in _slots(false).indexed)
           _ColorDot(
             key: Key('gn-text-color-$index'),
             color: color,
