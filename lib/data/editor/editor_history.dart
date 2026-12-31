@@ -128,6 +128,17 @@ class EditorHistory {
     return _past.removeLast();
   }
 
+  /// Removes, for good, the changes recorded after [mark], newest first.
+  /// Like [removeAccidentalStroke], this keeps what could be redone.
+  List<Historic> removeSince(Historic? mark) {
+    final removed = <Historic>[];
+    while (_past.isNotEmpty && !identical(_past.last, mark)) {
+      removed.add(_past.removeLast());
+    }
+    if (removed.isNotEmpty) _isRedoPossible = true;
+    return removed;
+  }
+
   /// Returns true if there is something to undo.
   bool get canUndo {
     return _past.isNotEmpty;

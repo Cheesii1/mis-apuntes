@@ -7,6 +7,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:keybinder/keybinder.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/goodnotes/gn_top_bar.dart';
+import 'package:saber/components/goodnotes/gn_zoom_pill.dart';
+import 'package:saber/data/goodnotes/finger_taps.dart';
 import 'package:saber/components/canvas/hud/canvas_hud.dart';
 import 'package:saber/components/canvas/interactive_canvas.dart';
 import 'package:saber/data/editor/page.dart';
@@ -29,6 +32,8 @@ class CanvasGestureDetector extends StatefulWidget {
     required this.onHovering,
     required this.onHoveringEnd,
     required this.onHoverAt,
+    required this.onFingerTap,
+    required this.onFirstFinger,
     required this.onStylusButtonChanged,
     required this.undo,
     required this.redo,
@@ -58,6 +63,12 @@ class CanvasGestureDetector extends StatefulWidget {
 
   /// The pen or mouse hovering at a point of the screen, or gone.
   final void Function(Offset? position) onHoverAt;
+
+  /// Fingers tapped the screen together at [position], and did nothing else.
+  final void Function(int fingers, Offset position) onFingerTap;
+
+  /// A finger touched the screen, with no other one on it.
+  final VoidCallback onFirstFinger;
   final ValueChanged<bool> onStylusButtonChanged;
 
   final VoidCallback undo;
@@ -396,6 +407,13 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
   }
 
   /// Resets the zoom level to 1.0x
+  void _setZoomLock(bool zoomLock) => setState(() {
+    zoomLockedValue = zoomLock
+        ? widget._transformationController.value.approxScale
+        : null;
+    stows.lastZoomLock.value = zoomLock;
+  });
+
   void resetZoom() {
     final transformation = widget._transformationController.value;
     final scale = transformation.approxScale;
@@ -444,6 +462,7 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
   }
 
   var stylusButtonWasPressed = false;
+  final _taps = GnFingerTaps();
 
   void _listenerPointerHoverEvent(PointerEvent event) {
     widget.onHoverAt(event.synthesized ? null : event.position);
@@ -470,6 +489,8 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
   }
 
   void _listenerPointerUpEvent(PointerEvent event) {
+    final fingers = _taps.up(event);
+    if (fingers != null) widget.onFingerTap(fingers, event.position);
     widget.updatePointerData(event.kind, null);
     if (stylusButtonWasPressed) {
       stylusButtonWasPressed = false;
@@ -484,9 +505,19 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
     return Stack(
       children: [
         Listener(
-          onPointerDown: _listenerPointerEvent,
-          onPointerMove: _listenerPointerEvent,
+          onPointerDown: (event) {
+            _taps.down(event);
+            if (_taps.fingers == 1 && event.kind == .touch) {
+              widget.onFirstFinger();
+            }
+            _listenerPointerEvent(event);
+          },
+          onPointerMove: (event) {
+            _taps.move(event);
+            _listenerPointerEvent(event);
+          },
           onPointerUp: _listenerPointerUpEvent,
+          onPointerCancel: _taps.cancel,
           onPointerHover: _listenerPointerHoverEvent,
           child: MouseRegion(
             onExit: (_) => widget.onHoverAt(null),
@@ -539,16 +570,25 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
             ),
           ),
         ),
+        if (stows.gnZoomControl.value)
+          Positioned(
+            // undo and redo float on the left of narrow screens
+            left: screenSize.width < GnTopBar.historyButtonsWidth ? null : 8,
+            right: screenSize.width < GnTopBar.historyButtonsWidth ? 8 : null,
+            bottom: 8,
+            child: GnZoomPill(
+              controller: widget._transformationController,
+              locked: zoomLockedValue != null,
+              setLock: _setZoomLock,
+              resetZoom: zoomLockedValue != null ? null : resetZoom,
+            ),
+          ),
         Positioned.fill(
           child: CanvasHud(
+            showZoom: !stows.gnZoomControl.value,
             transformationController: widget._transformationController,
             zoomLock: zoomLockedValue != null,
-            setZoomLock: (bool zoomLock) => setState(() {
-              zoomLockedValue = zoomLock
-                  ? widget._transformationController.value.approxScale
-                  : null;
-              stows.lastZoomLock.value = zoomLock;
-            }),
+            setZoomLock: _setZoomLock,
             resetZoom: zoomLockedValue != null ? null : resetZoom,
             singleFingerPanLock: singleFingerPanLock,
             setSingleFingerPanLock: (bool singleFingerPanLock) => setState(() {

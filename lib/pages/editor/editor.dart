@@ -791,6 +791,12 @@ class EditorState extends State<Editor>
       lastSeenPointerCount = details.pointerCount;
     }
 
+    // the pencil draws at once after typing that a finger tap started
+    if (_toolBeforeTapToType != null &&
+        (currentPointerKind == .stylus ||
+            currentPointerKind == .invertedStylus)) {
+      _backFromTapToType();
+    }
     if (currentTool == Tool.textEditing) return false;
 
     if (!stows.editorFingerDrawing.value &&
@@ -838,6 +844,59 @@ class EditorState extends State<Editor>
         ),
       ),
     );
+  }
+
+  /// The tool to take back once what a finger tap started typing is done.
+  Tool? _toolBeforeTapToType;
+
+  /// The last change there was when the first finger of a tap came down.
+  Historic? _beforeFingers;
+
+  void onFirstFinger() =>
+      _beforeFingers = history.canUndo ? history.peekUndo() : null;
+
+  /// Fingers tapped together on the canvas, at [position] of the screen.
+  void onFingerTap(int fingers, Offset position) {
+    if (coreInfo.readOnly) return;
+    if (fingers == 1) return _tapToType(position);
+
+    // the first finger may have left a dot before the others arrived
+    history.removeSince(_beforeFingers).forEach(undo);
+    if (!stows.gnFingerUndo.value) return;
+    if (fingers == 2 && history.canUndo) undo();
+    if (fingers == 3 && history.canRedo) redo();
+  }
+
+  /// With the pencil only, a finger tap on a page starts typing there.
+  void _tapToType(Offset position) {
+    final tool = currentTool;
+    if (!stows.gnTapToType.value || stows.editorFingerDrawing.value) return;
+    if (tool is! Pen && tool is! Eraser) return;
+    final index = onWhichPageIsFocalPoint(position);
+    if (index == null) return;
+    final page = coreInfo.pages[index];
+    final at = page.renderBox!.globalToLocal(position);
+    // a tap on a picture is for the picture
+    if (page.images.any((image) => image.dstRect.contains(at))) return;
+
+    setState(() => currentTool = Tool.textEditing);
+    if (stows.gnTextLines.value) {
+      quillFocus.value = page.quill..focusNode.requestFocus();
+    } else {
+      tapPage(index, at);
+    }
+    _toolBeforeTapToType = tool;
+  }
+
+  /// Back to the pen or eraser there was before [_tapToType].
+  void _backFromTapToType() {
+    final tool = _toolBeforeTapToType;
+    _toolBeforeTapToType = null;
+    if (tool == null || currentTool != Tool.textEditing) return;
+    setState(() => currentTool = tool);
+    for (final page in coreInfo.pages) {
+      page.quill.focusNode.unfocus();
+    }
   }
 
   void onDrawStart(ScaleStartDetails details) {
@@ -1826,6 +1885,8 @@ class EditorState extends State<Editor>
       onHovering: onHovering,
       onHoveringEnd: onHoveringEnd,
       onHoverAt: onHoverAt,
+      onFingerTap: onFingerTap,
+      onFirstFinger: onFirstFinger,
       onStylusButtonChanged: onStylusButtonChanged,
       updatePointerData: updatePointerData,
       undo: undo,
@@ -2814,7 +2875,10 @@ class EditorState extends State<Editor>
   }
 
   @override
-  void finishTyping() => setState(_finishTyping);
+  void finishTyping() {
+    setState(_finishTyping);
+    _backFromTapToType();
+  }
 
   /// Keeps what was typed; an empty box goes away.
   void _finishTyping() {

@@ -19,6 +19,7 @@ class CanvasHud extends HookWidget {
     required this.setSingleFingerPanLock,
     required this.axisAlignedPanLock,
     required this.setAxisAlignedPanLock,
+    this.showZoom = true,
   });
 
   final TransformationController transformationController;
@@ -29,6 +30,9 @@ class CanvasHud extends HookWidget {
   final ValueChanged<bool> setSingleFingerPanLock;
   final bool axisAlignedPanLock;
   final ValueChanged<bool> setAxisAlignedPanLock;
+
+  /// Whether the zoom and its lock are offered here, or somewhere else.
+  final bool showZoom;
 
   @override
   Widget build(BuildContext context) {
@@ -57,20 +61,21 @@ class CanvasHud extends HookWidget {
         duration: const Duration(milliseconds: 200),
         child: Stack(
           children: [
-            Positioned(
-              top: 1,
-              left: 1,
-              child: CanvasGestureLockBtn(
-                lock: zoomLock,
-                setLock: setZoomLock,
-                icon: zoomLock
-                    ? Symbols.lock_rounded
-                    : Symbols.lock_open_rounded,
-                tooltip: zoomLock
-                    ? t.editor.hud.unlockZoom
-                    : t.editor.hud.lockZoom,
+            if (showZoom)
+              Positioned(
+                top: 1,
+                left: 1,
+                child: CanvasGestureLockBtn(
+                  lock: zoomLock,
+                  setLock: setZoomLock,
+                  icon: zoomLock
+                      ? Symbols.lock_rounded
+                      : Symbols.lock_open_rounded,
+                  tooltip: zoomLock
+                      ? t.editor.hud.unlockZoom
+                      : t.editor.hud.lockZoom,
+                ),
               ),
-            ),
             Positioned(
               top: 49,
               left: 1,
@@ -101,17 +106,18 @@ class CanvasHud extends HookWidget {
                 ),
               ),
             ),
-            Positioned(
-              top: 5,
-              right: 5,
-              child: AnimatedBuilder(
-                animation: transformationController,
-                builder: (context, _) => CanvasZoomIndicator(
-                  scale: transformationController.value.approxScale,
-                  resetZoom: resetZoom,
+            if (showZoom)
+              Positioned(
+                top: 5,
+                right: 5,
+                child: AnimatedBuilder(
+                  animation: transformationController,
+                  builder: (context, _) => CanvasZoomIndicator(
+                    scale: transformationController.value.approxScale,
+                    resetZoom: resetZoom,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),
