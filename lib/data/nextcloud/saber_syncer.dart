@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:abstract_sync/abstract_sync.dart';
 import 'package:collection/collection.dart';
@@ -140,11 +141,7 @@ class const SaberSyncInterface()
         .replaceAll(Platform.pathSeparator, '/');
 
     assert(relativePath.startsWith('/'));
-    final encryptedName = await encryptPath(client, relativePath);
-    final remotePath =
-        '${FileManager.appRootDirectoryPrefix}/'
-        '$encryptedName'
-        '$encExtension';
+    final remotePath = remotePathOf(await encryptPath(client, relativePath));
 
     final remoteFile = await getWebDavFile(remotePath);
 
@@ -292,19 +289,35 @@ class const SaberSyncInterface()
     } on FileSystemException {
       lastModified = DateTime.now();
     }
-    if (lastModified.isBefore(stows.fileSyncResyncEverythingDate.value)) {
-      lastModified = stows.fileSyncResyncEverythingDate.value;
-    }
+    final resyncDate = _inSeconds(stows.fileSyncResyncEverythingDate.value);
+    if (lastModified.isBefore(resyncDate)) lastModified = resyncDate;
 
     final client = SaberSyncInterface.client;
     if (client == null)
       throw Exception('Tried to upload file without being logged in');
 
+    await _makeFoldersFor(client, file.remotePath);
     await client.webdav.put(
       encryptedBytes,
       PathUri.parse(file.remotePath),
       lastModified: lastModified,
     );
+  }
+
+  /// A long name is kept in folders, which have to be there first.
+  static Future<void> _makeFoldersFor(
+    NextcloudClient client,
+    String remotePath,
+  ) async {
+    // the first one is the folder of the app, which is already there
+    final parts = remotePath.split('/');
+    for (var i = 2; i < parts.length; i++) {
+      try {
+        await client.webdav.mkcol(PathUri.parse(parts.take(i).join('/')));
+      } on DynamiteStatusCodeException catch (e) {
+        if (e.statusCode != HttpStatus.methodNotAllowed) rethrow;
+      }
+    }
   }
 
   static NextcloudClient? _client;
@@ -334,30 +347,24 @@ class const SaberSyncInterface()
   /// Use [decryptPath] to decrypt a path instead of accessing this directly.
   static final _decryptMap = <String, String>{};
 
+  /// As if the app had just started.
+  @visibleForTesting
+  static void forgetRemote() {
+    _client = null;
+    remoteFiles = {};
+    _encryptMap.clear();
+    _decryptMap.clear();
+  }
+
   static Future<Set<WebDavFile>> findRemoteFiles() async {
     final client = SaberSyncInterface.client;
     if (client == null) return {};
 
     try {
-      return await client.webdav
-          .propfind(
-            PathUri.parse(FileManager.appRootDirectoryPrefix),
-            prop: const WebDavPropWithoutValues.fromBools(
-              davGetcontentlength: true,
-              davGetlastmodified: true,
-            ),
-          )
-          .then(
-            (multistatus) => multistatus
-                .toWebDavFiles()
-                // ignore root directory itself
-                .where(
-                  (file) =>
-                      file.path.path !=
-                      '${FileManager.appRootDirectoryPrefix}/',
-                )
-                .toSet(),
-          );
+      return await _listFiles(
+        client,
+        PathUri.parse(FileManager.appRootDirectoryPrefix),
+      );
     } on DynamiteStatusCodeException catch (e, st) {
       if (e.statusCode == HttpStatus.notFound) {
         log.info('findRemoteFiles: Creating app directory', e, st);
@@ -383,6 +390,71 @@ class const SaberSyncInterface()
       if (kDebugMode) rethrow;
       return {};
     }
+  }
+
+  /// The files in [folder], with those of long names, which are in folders.
+  static Future<Set<WebDavFile>> _listFiles(
+    NextcloudClient client,
+    PathUri folder,
+  ) async {
+    String trimmed(PathUri path) =>
+        path.pathSegments.where((part) => part.isNotEmpty).join('/');
+
+    final entries = await client.webdav
+        .propfind(
+          folder,
+          prop: const WebDavPropWithoutValues.fromBools(
+            davGetcontentlength: true,
+            davGetlastmodified: true,
+          ),
+        )
+        .then((multistatus) => multistatus.toWebDavFiles());
+
+    final files = <WebDavFile>{};
+    for (final entry in entries) {
+      final path = trimmed(entry.path);
+      // the folder itself is listed too
+      if (path == trimmed(folder)) continue;
+
+      if (!entry.isDirectory) {
+        files.add(entry);
+      } else if (_isNamePiece(path.substring(path.lastIndexOf('/') + 1))) {
+        try {
+          files.addAll(await _listFiles(client, PathUri.parse(path)));
+        } on DynamiteStatusCodeException catch (e, st) {
+          log.warning('Failed to list $path: $e', e, st);
+        }
+      }
+    }
+    return files;
+  }
+
+  /// The most the server takes in the name of a file.
+  static const _maxNameLength = 250;
+
+  /// The length of the pieces a longer name is cut into.
+  static const _pieceLength = 200;
+
+  static final _hex = RegExp(r'^[0-9a-f]+$');
+
+  static bool _isNamePiece(String name) =>
+      name.length == _pieceLength && _hex.hasMatch(name);
+
+  /// Where the file of an encrypted path is on the server.
+  ///
+  /// It is a file in the folder of the app, named after it, as it always was.
+  /// A name too long for that is cut into folders: versions from before this
+  /// could not upload those files, and skip the folders.
+  static String remotePathOf(String encryptedName) {
+    const app = FileManager.appRootDirectoryPrefix;
+    if (encryptedName.length + encExtension.length <= _maxNameLength) {
+      return '$app/$encryptedName$encExtension';
+    }
+    final pieces = [
+      for (var i = 0; i < encryptedName.length; i += _pieceLength)
+        encryptedName.substring(i, min(i + _pieceLength, encryptedName.length)),
+    ];
+    return '$app/${pieces.join('/')}$encExtension';
   }
 
   static Future<String> encryptPath(
@@ -416,11 +488,15 @@ class const SaberSyncInterface()
 
     final String encryptedName;
     if (path.endsWith(encExtension)) {
-      // File name without extension
-      encryptedName = path.substring(
-        path.lastIndexOf('/') + 1,
-        path.length - encExtension.length,
-      );
+      // File name without extension, put back together if it is in folders
+      final parts = path
+          .substring(0, path.length - encExtension.length)
+          .split('/');
+      var first = parts.length - 1;
+      while (first > 0 && _isNamePiece(parts[first - 1])) {
+        first--;
+      }
+      encryptedName = parts.sublist(first).join();
     } else if (path.endsWith(NextcloudClientExtension.configFileUri.path)) {
       // Config file is a special case, it's not encrypted
       return '/${NextcloudClientExtension.configFileName}';
@@ -452,6 +528,13 @@ class const SaberSyncInterface()
     _decryptMap[encryptedName] = decrypted;
     return decrypted;
   }
+
+  /// The server keeps dates in whole seconds, so they are compared that way.
+  static DateTime _inSeconds(DateTime date) =>
+      DateTime.fromMillisecondsSinceEpoch(
+        date.millisecondsSinceEpoch ~/ 1000 * 1000,
+        isUtc: date.isUtc,
+      );
 
   /// Returns the best file to keep, local or remote.
   ///
@@ -485,7 +568,7 @@ class const SaberSyncInterface()
       // Remote file doesn't exist, keep local
       return .local;
     } else if (lastModifiedRemote.isBefore(
-      stows.fileSyncResyncEverythingDate.value,
+      _inSeconds(stows.fileSyncResyncEverythingDate.value),
     )) {
       // If we've prompted a full resync at [resyncEverythingDate],
       // keep the local file if it was modified before [resyncEverythingDate]
@@ -493,7 +576,7 @@ class const SaberSyncInterface()
     }
 
     // File exists locally, check if it's newer than the remote file
-    final lastModifiedLocal = file.localFile.lastModifiedSync();
+    final lastModifiedLocal = _inSeconds(file.localFile.lastModifiedSync());
     if (lastModifiedRemote.difference(lastModifiedLocal).abs() <
         const Duration(milliseconds: 500)) {
       return onEqualFiles;
