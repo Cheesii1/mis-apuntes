@@ -69,8 +69,24 @@ class CanvasPainter extends CustomPainter {
     _drawDetectedShape(canvas);
     canvas.restore();
     _drawSelection(canvas);
+    _drawAlignGuides(canvas, size);
     _drawEraser(canvas);
     _drawPageIndicator(canvas, size);
+  }
+
+  /// Across the page, where what is being moved has lined up.
+  void _drawAlignGuides(Canvas canvas, Size size) {
+    final guides = page.alignGuides;
+    if (guides == null) return;
+    final paint = Paint()
+      ..color = primaryColor
+      ..strokeWidth = 1.5 / max(currentScale, 0.1);
+    for (final x in guides.vertical) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+    for (final y in guides.horizontal) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
   }
 
   /// A ring as big as what the eraser rubs out, seen on any paper.

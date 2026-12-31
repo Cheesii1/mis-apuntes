@@ -18,6 +18,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
+import 'package:saber/data/goodnotes/align_guides.dart';
 import 'package:saber/data/goodnotes/page_bounds.dart';
 import 'package:saber/data/goodnotes/smart_highlight.dart';
 import 'package:saber/data/goodnotes/open_document.dart';
@@ -279,6 +280,41 @@ class EditorState extends State<Editor>
     }
     page.redrawStrokes();
     autosaveAfterDelay();
+  }
+
+  /// How far the selection being moved was nudged to line it up.
+  var _nudge = Offset.zero;
+
+  /// [offset], the next step of the selection, changed so that it lines up
+  /// with the page and what is on it.
+  Offset _lineUp(Select select, EditorPage page, Offset offset) {
+    final result = select.selectResult;
+    final moved = [
+      for (final stroke in result.strokes) stroke.inkBounds,
+      for (final image in result.images) image.dstRect,
+    ];
+    if (moved.isEmpty) return offset;
+
+    final found = gnAlign(
+      // where it would be without the nudge it has now
+      moved.reduce((a, b) => a.expandToInclude(b)).shift(offset - _nudge),
+      [
+        for (final image in page.images)
+          if (!result.images.contains(image)) image.dstRect,
+        // figures, not handwriting: every letter would pull at it
+        for (final stroke in page.strokes)
+          if (!result.strokes.contains(stroke) &&
+              (stroke is CircleStroke ||
+                  stroke is RectangleStroke ||
+                  stroke.toolId == .shapePen))
+            stroke.inkBounds,
+      ],
+      page.size,
+    );
+    final next = offset + found.nudge - _nudge;
+    _nudge = found.nudge;
+    page.alignGuides = (vertical: found.vertical, horizontal: found.horizontal);
+    return next;
   }
 
   /// Pieces of the stroke being drawn, cut where the pen left the page.
@@ -907,6 +943,7 @@ class EditorState extends State<Editor>
     history.canRedo = false;
     _pieces.clear();
     _offPage = null;
+    _nudge = .zero;
     // read while the stroke is drawn, to be ready when the pen lifts
     _lettersUnderStroke =
         currentTool is Highlighter &&
@@ -1021,6 +1058,10 @@ class EditorState extends State<Editor>
             );
             pageOffset = -1;
           }
+        }
+        page.alignGuides = null;
+        if (pageOffset == 0 && stows.gnAlignGuides.value) {
+          offset = _lineUp(select, page, offset);
         }
         for (final stroke in select.selectResult.strokes) {
           stroke.shift(offset);
@@ -1223,6 +1264,7 @@ class EditorState extends State<Editor>
         history.recordChange(HistoricDelete(strokes: erased, images: []));
       } else if (currentTool is Select) {
         final select = currentTool as Select;
+        page.alignGuides = null;
         if (select.doneSelecting) {
           if (moveOffset == .zero) return;
           history.recordChange(

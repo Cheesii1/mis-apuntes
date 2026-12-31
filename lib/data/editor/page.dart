@@ -60,6 +60,9 @@ class EditorPage extends ChangeNotifier implements HasSize {
   /// Where the eraser is on this page, to show what it will rub out.
   /// It is only on screen: never saved.
   ({Offset at, double radius})? eraserCursor;
+
+  /// The lines that what is being moved has lined up with. Only on screen.
+  ({List<double> vertical, List<double> horizontal})? alignGuides;
   final List<EditorImage> images;
   final QuillStruct quill;
 
