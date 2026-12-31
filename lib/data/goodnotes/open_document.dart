@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
+import 'package:saber/components/goodnotes/gn_save_to_dialog.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/goodnotes/open_tabs.dart';
 import 'package:saber/data/prefs.dart';
@@ -46,7 +47,7 @@ abstract class GnOpenDocument {
 
   static Future<void> _show(String filePath) async {
     await _ready.future;
-    final document = await resolve(filePath);
+    final document = await resolve(filePath, chooseFolder: _askFolder);
     if (document == null) return;
 
     final editor = EditorState.onScreen;
@@ -59,10 +60,23 @@ abstract class GnOpenDocument {
     }
   }
 
+  static Future<String?> _askFolder(String name) async {
+    final context = router?.routerDelegate.navigatorKey.currentContext;
+    // with no screen to ask on, it goes to the top of the library
+    if (context == null || !context.mounted) return '/';
+    return showGnSaveToDialog(context, name: name);
+  }
+
   /// Which note shows [filePath]: the file itself if it is in the library,
   /// else the note made from it the first time it was opened.
-  /// Null if it can't be opened.
-  static Future<GnDocument?> resolve(String filePath) async {
+  ///
+  /// A document that is new is kept in the folder, ending in `/`, that
+  /// [chooseFolder] gives for its name. Null if it gives none, or if the file
+  /// can't be opened.
+  static Future<GnDocument?> resolve(
+    String filePath, {
+    Future<String?> Function(String name)? chooseFolder,
+  }) async {
     final file = File(filePath);
     if (!file.existsSync()) return null;
 
@@ -90,19 +104,23 @@ abstract class GnOpenDocument {
     final known = _noteOf(key);
     if (known != null && _exists(known)) return (path: known, pdfPath: null);
 
+    if (isPdf && !Editor.canRasterPdf) return null;
+    // some apps hand over a PDF under a name without .pdf
+    final name = isPdf && extension != '.pdf'
+        ? p.basename(filePath)
+        : p.basenameWithoutExtension(filePath);
+    final folder = chooseFolder == null ? '/' : await chooseFolder(name);
+    if (folder == null) return null;
+
     if (isPdf) {
-      if (!Editor.canRasterPdf) return null;
-      final name = extension == '.pdf'
-          ? p.basenameWithoutExtension(filePath)
-          : p.basename(filePath);
-      final path = await _freeName(name);
+      final path = await _freeName('$folder$name');
       _remember(key, path);
       return (path: path, pdfPath: filePath);
     }
 
     final path = await FileManager.importFile(
       filePath,
-      null,
+      folder,
       extension: extension,
     );
     if (path == null) return null;
@@ -115,16 +133,16 @@ abstract class GnOpenDocument {
       FileManager.doesFileExist(path + Editor.extensionOldJson) ||
       GnOpenTabs.blank.contains(path);
 
-  /// A name for a new note that no other has, saved or not.
-  static Future<String> _freeName(String name) async {
+  /// A path for a new note that no other has, saved or not.
+  static Future<String> _freeName(String wanted) async {
     bool taken(String path) =>
         GnOpenTabs.paths.contains(path) ||
         _entries.any(
           (entry) => entry.substring(entry.indexOf(' ') + 1) == path,
         );
-    var path = await FileManager.suffixFilePathToMakeItUnique('/$name');
+    var path = await FileManager.suffixFilePathToMakeItUnique(wanted);
     for (var i = 2; taken(path); i++) {
-      path = await FileManager.suffixFilePathToMakeItUnique('/$name ($i)');
+      path = await FileManager.suffixFilePathToMakeItUnique('$wanted ($i)');
     }
     return path;
   }

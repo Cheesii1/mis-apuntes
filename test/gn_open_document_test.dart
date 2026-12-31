@@ -161,6 +161,63 @@ void main() {
     });
   });
 
+  group('a document that is new', () {
+    test('is kept in the folder chosen for it', () async {
+      final folder = '/gn elegida ${p.basename(outside.path)}/';
+      final asked = <String>[];
+      Future<String?> choose(String name) async {
+        asked.add(name);
+        return folder;
+      }
+
+      final file = pdf('Tema 4.pdf', 'en carpeta');
+      final first = (await GnOpenDocument.resolve(
+        file.path,
+        chooseFolder: choose,
+      ))!;
+      expect(asked, ['Tema 4']);
+      expect(first.path, '${folder}Tema 4');
+      expect(first.pdfPath, file.path);
+      await save(first.path);
+
+      // once it is in the library there is nothing to ask
+      final again = (await GnOpenDocument.resolve(
+        file.path,
+        chooseFolder: choose,
+      ))!;
+      expect(again.path, first.path);
+      expect(asked, ['Tema 4']);
+
+      final note = pdf('apuntes ${p.basename(outside.path)}.sbn2', 'nota');
+      final copied = (await GnOpenDocument.resolve(
+        note.path,
+        chooseFolder: choose,
+      ))!;
+      expect(p.dirname(copied.path), p.dirname('${folder}x'));
+      expect(FileManager.doesFileExist('${copied.path}.sbn2'), true);
+    });
+
+    test('is not kept if no folder is chosen', () async {
+      var asked = 0;
+      Future<String?> choose(String name) async {
+        asked++;
+        return null;
+      }
+
+      final file = pdf('No la quiero.pdf');
+      final note = pdf('nota ${p.basename(outside.path)}.sbn2', 'n');
+      for (final path in [file.path, note.path, file.path]) {
+        expect(await GnOpenDocument.resolve(path, chooseFolder: choose), null);
+      }
+      expect(asked, 3);
+      expect(stows.gnOpenedDocuments.value, isEmpty);
+      expect(
+        FileManager.doesFileExist('/nota ${p.basename(outside.path)}.sbn2'),
+        false,
+      );
+    });
+  });
+
   test('other files are not opened', () async {
     final photo = File(p.join(outside.path, 'photo.png'))
       ..writeAsBytesSync([0x89, 0x50, 0x4e, 0x47]);
