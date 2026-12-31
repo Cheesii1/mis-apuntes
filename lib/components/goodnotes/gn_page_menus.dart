@@ -186,7 +186,7 @@ class const GnShareMenu({super.key, required final bool canSend})
 enum GnPageAction {
   stickers,
   laser,
-  fingerDrawing,
+  preferences,
   bookmark,
   outline,
   duplicate,
@@ -215,15 +215,12 @@ class GnPageMenu extends StatelessWidget {
     required this.documentIsEmpty,
     this.watching,
     this.tools = false,
-    this.fingerDrawing,
     this.laserInUse = false,
   });
 
   /// Whether to offer the tools that are not in the bar.
   final bool tools;
 
-  /// Whether the finger draws, or null if that isn't offered.
-  final bool? fingerDrawing;
   final bool laserInUse;
 
   final int pageIndex, pageCount;
@@ -272,21 +269,12 @@ class GnPageMenu extends StatelessWidget {
             'Puntero láser',
             trailing: laserInUse ? 'En uso' : null,
           ),
-          if (fingerDrawing case final fingerDrawing?)
-            SwitchListTile(
-              key: const Key('gn-finger-drawing'),
-              dense: true,
-              secondary: const Icon(Symbols.touch_app_rounded),
-              title: const Text(
-                'Dibujar con el dedo',
-                style: TextStyle(fontSize: 15),
-              ),
-              value: fingerDrawing,
-              onChanged: readOnly
-                  ? null
-                  : (_) =>
-                        Navigator.of(context).pop(GnPageAction.fingerDrawing),
-            ),
+          item(
+            .preferences,
+            'gn-preferences',
+            Symbols.tune_rounded,
+            'Preferencias',
+          ),
           const Divider(height: 8),
         ],
         // under the tools it is one group more, not the name of the menu

@@ -4,8 +4,9 @@ import 'package:saber/data/goodnotes/pen_sizes.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/pen.dart';
 
-/// Shows the settings of the pen: the stabilization of the line and "draw and
-/// hold". Its kind, color and line are picked in the strip beside the tools.
+/// Shows the settings of the pen: the stabilization of the line. Its kind,
+/// color and line are picked in the strip beside the tools, and its gestures
+/// in Preferencias.
 Future<void> showGnPenPopup(BuildContext context, {required Pen pen}) =>
     showDialog<void>(
       context: context,
@@ -71,44 +72,6 @@ class _GnPenPopupState extends State<GnPenPopup> {
             onChanged: (value) =>
                 setState(() => stows.gnStabilization.value = value.round()),
           ),
-          SwitchListTile(
-            key: const Key('gn-auto-shapes'),
-            contentPadding: .zero,
-            title: const Text('Enderezar figuras solas'),
-            subtitle: const Text(
-              'Las rectas, círculos y cuadrados quedan limpios al levantar el '
-              'lápiz. Con Deshacer recuperas tu trazo.',
-            ),
-            value: stows.autoStraightenLines.value,
-            onChanged: (value) =>
-                setState(() => stows.autoStraightenLines.value = value),
-          ),
-          SwitchListTile(
-            key: const Key('gn-draw-and-hold'),
-            contentPadding: .zero,
-            title: const Text('Dibujar y aguantar'),
-            subtitle: const Text(
-              'Mantén quieto el lápiz al final del trazo para que se '
-              'convierta en una recta, un círculo u otra forma.',
-            ),
-            value: stows.gnDrawAndHold.value,
-            onChanged: (value) =>
-                setState(() => stows.gnDrawAndHold.value = value),
-          ),
-          // going back and forth is how one highlights
-          if (pen.toolId != .highlighter)
-            SwitchListTile(
-              key: const Key('gn-scribble-erase'),
-              contentPadding: .zero,
-              title: const Text('Tachar para borrar'),
-              subtitle: const Text(
-                'Haz un garabato de ida y vuelta sobre algo escrito y se '
-                'borra. Con Deshacer vuelve.',
-              ),
-              value: stows.gnScribbleErase.value,
-              onChanged: (value) =>
-                  setState(() => stows.gnScribbleErase.value = value),
-            ),
         ],
       ),
     );

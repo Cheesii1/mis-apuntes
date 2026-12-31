@@ -31,6 +31,7 @@ import 'package:saber/components/canvas/canvas_image.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/save_indicator.dart';
 import 'package:saber/components/editor/read_only_banner.dart';
+import 'package:saber/components/goodnotes/gn_preferences.dart';
 import 'package:saber/components/goodnotes/gn_add_page_panel.dart';
 import 'package:saber/components/goodnotes/gn_background_sheet.dart';
 import 'package:saber/components/goodnotes/gn_color_popup.dart';
@@ -2258,9 +2259,6 @@ class EditorState extends State<Editor>
         documentIsEmpty: coreInfo.isEmpty,
         watching: stows.loggedIn ? _watchServerTimer?.isActive ?? false : null,
         tools: tools,
-        fingerDrawing: stows.hideFingerDrawingToggle.value
-            ? null
-            : stows.editorFingerDrawing.value,
         laserInUse: currentTool is LaserPointer,
       ),
     );
@@ -3023,9 +3021,10 @@ class EditorState extends State<Editor>
               ? Pen.currentPen
               : LaserPointer.currentLaserPointer,
         );
-      case .fingerDrawing:
-        _actions!.toggleFingerDrawing();
-        setState(() {});
+      case .preferences:
+        await showGnPreferences(context);
+        if (!mounted) return;
+        setState(() => lastSeenPointerCount = 0);
       case .bookmark:
         toggleBookmark(page);
       case .outline:

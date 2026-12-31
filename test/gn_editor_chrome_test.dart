@@ -53,7 +53,7 @@ void main() {
     }
   });
 
-  testGoldens('stickers, laser and finger drawing are under "more"', (
+  testGoldens('stickers, laser and preferences are under "more"', (
     tester,
   ) async {
     final state = await openEditor(tester);
@@ -72,8 +72,11 @@ void main() {
 
     await tap('gn-more');
     expect(find.byKey(const Key('gn-tool-sticker')), findsOneWidget);
-    await tap('gn-finger-drawing');
+    await tap('gn-preferences');
+    await tap('gn-pref-tab-tools');
+    await tap('gn-pref-pencil-only');
     expect(stows.editorFingerDrawing.value, !finger);
+    await tap('gn-pref-close');
 
     await tap('gn-more');
     await tap('gn-tool-laser');

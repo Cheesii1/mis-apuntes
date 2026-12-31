@@ -146,19 +146,17 @@ void main() {
     expect(state.coreInfo.pages.first.strokes, isEmpty);
   });
 
-  testGoldens('it can be turned off beside the pen', (tester) async {
+  testGoldens('it can be turned off in Preferencias', (tester) async {
     addTearDown(() => stows.gnScribbleErase.value = true);
     final state = await openEditor(tester);
     final word = addStroke(state);
     await tester.pumpAndSettle();
 
-    // tapping the pen in use opens its options
-    await tapKey(tester, 'gn-pen-fountain');
-    await tapKey(tester, 'gn-scribble-erase');
+    await tapKey(tester, 'gn-more');
+    await tapKey(tester, 'gn-preferences');
+    await tapKey(tester, 'gn-pref-scribble');
     expect(stows.gnScribbleErase.value, isFalse);
-    Navigator.of(tester.element(find.byKey(const Key('gn-scribble-erase'))))
-        .pop();
-    await tester.pumpAndSettle();
+    await tapKey(tester, 'gn-pref-close');
     await write(tester, state, zigzag);
 
     expect(state.coreInfo.pages.first.strokes, hasLength(2));

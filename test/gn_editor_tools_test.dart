@@ -260,7 +260,6 @@ void main() {
 
     expect(find.byType(GnPenPopup), findsOneWidget);
     expect(find.byKey(const Key('gn-stabilization')), findsOneWidget);
-    expect(find.byKey(const Key('gn-draw-and-hold')), findsOneWidget);
   });
 
   testGoldens('the lasso menu copies, deletes and resizes', (tester) async {

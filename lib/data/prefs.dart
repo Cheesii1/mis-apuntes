@@ -235,6 +235,34 @@ class Stows {
     volatile: !_isOnMainIsolate,
   );
 
+  /// Two fingers tap to undo, three to redo.
+  final gnFingerUndo = PlainStow(
+    'gnFingerUndo',
+    true,
+    volatile: !_isOnMainIsolate,
+  );
+
+  /// The zoom is shown at the bottom, with its lock.
+  final gnZoomControl = PlainStow(
+    'gnZoomControl',
+    true,
+    volatile: !_isOnMainIsolate,
+  );
+
+  /// What the lasso moves lines up with the page and the rest of what is on it.
+  final gnAlignGuides = PlainStow(
+    'gnAlignGuides',
+    true,
+    volatile: !_isOnMainIsolate,
+  );
+
+  /// With the pencil only, a finger tap on a page starts typing there.
+  final gnTapToType = PlainStow(
+    'gnTapToType',
+    false,
+    volatile: !_isOnMainIsolate,
+  );
+
   /// The highlighter settles on the words of a PDF.
   final gnSnapHighlighter = PlainStow(
     'gnSnapHighlighter',
