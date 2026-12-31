@@ -60,7 +60,7 @@ abstract class GnTrash {
 
   static final _log = Logger('GnTrash');
 
-  @visibleForTesting
+  /// The clock, changed by tests.
   static DateTime Function() now = DateTime.now;
 
   /// A note, or one of the files that go with it.

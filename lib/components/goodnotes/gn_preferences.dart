@@ -33,13 +33,16 @@ Future<void> showGnPreferences(BuildContext context) => showGeneralDialog<void>(
 );
 
 enum _Section {
-  gestures('Gestos', Symbols.gesture_rounded),
-  tools('Herramientas', Symbols.construction_rounded);
+  gestures('Gestos', Symbols.gesture_rounded, Color(0xFFF5A623)),
+  tools('Herramientas', Symbols.construction_rounded, Color(0xFF8BC34A));
 
-  const _Section(this.title, this.icon);
+  const _Section(this.title, this.icon, this.color);
 
   final String title;
   final IconData icon;
+
+  /// Of the icon, to find the section at a glance.
+  final Color color;
 }
 
 /// The switches of what the pen and the fingers do.
@@ -82,7 +85,8 @@ class _GnPreferencesState extends State<GnPreferences> {
           child: Padding(
             padding: .all(_narrow ? 10 : 24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760, maxHeight: 640),
+              // most of a tablet's screen, floating over the page
+              constraints: const BoxConstraints(maxWidth: 1180, maxHeight: 820),
               child: Material(
                 color: colors.surface,
                 elevation: 12,
@@ -177,7 +181,7 @@ class _GnPreferencesState extends State<GnPreferences> {
             child: Row(
               mainAxisAlignment: _narrow ? .center : .start,
               children: [
-                Icon(section.icon, size: 20),
+                Icon(section.icon, size: 20, color: section.color),
                 const SizedBox(width: 10),
                 Flexible(child: Text(section.title, overflow: .ellipsis)),
               ],
@@ -239,7 +243,8 @@ class _GnPreferencesState extends State<GnPreferences> {
         stows.gnInkColors.value.isNotEmpty ||
         stows.gnHighlighterColors.value.isNotEmpty;
     return [
-      if (!stows.hideFingerDrawingToggle.value)
+      if (!stows.hideFingerDrawingToggle.value) ...[
+        _heading('Herramientas'),
         _switchRow(
           name: 'pencil-only',
           preview: const Icon(Symbols.stylus_rounded),
@@ -250,6 +255,8 @@ class _GnPreferencesState extends State<GnPreferences> {
           value: !stows.editorFingerDrawing.value,
           onChanged: (value) => _set(stows.editorFingerDrawing, !value),
         ),
+      ],
+      _heading('Página'),
       _row(
         name: 'zoom',
         preview: const Icon(Symbols.zoom_in_rounded),
@@ -302,6 +309,11 @@ class _GnPreferencesState extends State<GnPreferences> {
       ),
     ];
   }
+
+  Widget _heading(String text) => Padding(
+    padding: const .fromLTRB(4, 0, 4, 10),
+    child: Text(text, style: Theme.of(context).textTheme.titleSmall),
+  );
 
   Widget _row({
     required String name,
@@ -364,8 +376,8 @@ class _GnPreferencesState extends State<GnPreferences> {
         crossAxisAlignment: .start,
         children: [
           Container(
-            width: _narrow ? 60 : 76,
-            height: _narrow ? 50 : 62,
+            width: _narrow ? 60 : 108,
+            height: _narrow ? 50 : 88,
             alignment: .center,
             decoration: BoxDecoration(
               color: colors.surfaceContainerHigh,
