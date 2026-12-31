@@ -3428,6 +3428,18 @@ class EditorState extends State<Editor>
 
   void clearAllPages() {
     if (coreInfo.readOnly) return;
+    // everything goes at once, so the note is kept as it was
+    if (coreInfo.pages.any(
+      (page) => page.strokes.isNotEmpty || page.images.isNotEmpty,
+    )) {
+      unawaited(
+        GnTrash.keepNote(coreInfo).then<void>(
+          (_) {},
+          onError: (Object e, StackTrace st) =>
+              log.severe('Failed to keep the note: $e', e, st),
+        ),
+      );
+    }
     setState(() {
       final removedStrokes = <Stroke>[];
       final removedImages = <EditorImage>[];

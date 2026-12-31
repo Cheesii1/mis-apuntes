@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/goodnotes/gn_trash.dart';
+import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/goodnotes/trash.dart';
@@ -51,6 +52,37 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 10));
     await tester.runAsync(GnTrash.empty);
+  });
+
+  testWidgets('deleting every page keeps the note as it was', (tester) async {
+    final state = await openEditor(tester);
+    await tester.runAsync(GnTrash.empty);
+    addStroke(state);
+    addStroke(state, pageIndex: 1);
+    await tester.pumpAndSettle();
+
+    state.clearAllPages();
+    final entry = (await kept(tester)).single;
+    expect(entry.kind, GnTrashKind.note);
+    expect(entry.name, state.coreInfo.fileName);
+
+    await tester.runAsync(() => GnTrash.restore(entry));
+    final restored = (await tester.runAsync(
+      () => EditorCoreInfo.loadFromFilePath(state.coreInfo.filePath),
+    ))!;
+    expect(restored.pages[0].strokes, hasLength(1));
+    expect(restored.pages[1].strokes, hasLength(1));
+
+    state.cancelAutosaveAndMarkSaved();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+    await tester.runAsync(() async {
+      await FileManager.deleteFile(
+        '${state.coreInfo.filePath}.sbn2',
+        keepInTrash: false,
+      );
+      await GnTrash.empty();
+    });
   });
 
   Future<void> openTrash(WidgetTester tester) async {

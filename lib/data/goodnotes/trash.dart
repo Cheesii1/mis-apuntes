@@ -207,20 +207,33 @@ abstract class GnTrash {
       for (var i = 0; i < assets.length; i++) assets.getBytes(i),
     ]);
 
-    return _keepPage(note.filePath, pageIndex, bson, bytes);
+    return _keep(.page, note.filePath, bson, bytes, page: pageIndex);
   }
 
-  static Future<GnTrashEntry?> _keepPage(
+  /// Keeps [note] as it is now, when all of it is about to be rubbed out.
+  ///
+  /// As [keepPage], it has read the note before this returns its future.
+  static Future<GnTrashEntry?> keepNote(EditorCoreInfo note) {
+    final (json, assets) = note.toJson();
+    final bson = BsonCodec.serialize(json).byteList;
+    final bytes = Future.wait([
+      for (var i = 0; i < assets.length; i++) assets.getBytes(i),
+    ]);
+    return _keep(.note, note.filePath, bson, bytes);
+  }
+
+  static Future<GnTrashEntry?> _keep(
+    GnTrashKind kind,
     String path,
-    int pageIndex,
     List<int> bson,
-    Future<List<List<int>>> bytes,
-  ) async {
+    Future<List<List<int>>> bytes, {
+    int? page,
+  }) async {
     final assets = await bytes;
     final root = await _root();
     if (root == null) return null;
 
-    final entry = _create(root, .page, path, page: pageIndex);
+    final entry = _create(root, kind, path, page: page);
     final content = entry._content.path;
     File('$content/nota.sbn2').writeAsBytesSync(bson);
     for (var i = 0; i < assets.length; i++) {
