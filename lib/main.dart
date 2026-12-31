@@ -20,6 +20,7 @@ import 'package:saber/data/goodnotes/open_document.dart';
 import 'package:saber/data/goodnotes/single_instance.dart';
 import 'package:saber/data/nextcloud/nc_http_overrides.dart';
 import 'package:saber/data/nextcloud/saber_syncer.dart';
+import 'package:saber/data/goodnotes/trash.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/routes.dart';
 import 'package:saber/data/sentry/sentry_init.dart';
@@ -117,6 +118,8 @@ Future<void> appRunner(List<String> args) async {
   ]);
 
   setLocale();
+  // what has been in the trash for thirty days goes for good
+  unawaited(GnTrash.list());
   stows.locale.addListener(setLocale);
   stows.customDataDir.addListener(FileManager.migrateDataDir);
   pdfrxFlutterInitialize();

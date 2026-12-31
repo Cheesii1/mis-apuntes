@@ -54,7 +54,7 @@ class _DeleteFolderDialogState extends State<_DeleteFolderDialog> {
     return AdaptiveAlertDialog(
       title: Text(t.home.deleteFolder.deleteName(f: widget.folderName)),
       content: isFolderEmpty
-          ? const SizedBox.shrink()
+          ? const Text('Irá a la papelera durante 30 días.')
           : Row(
               children: [
                 Checkbox(
@@ -65,7 +65,12 @@ class _DeleteFolderDialogState extends State<_DeleteFolderDialog> {
                           setState(() => alsoDeleteContents = value!);
                         },
                 ),
-                Expanded(child: Text(t.home.deleteFolder.alsoDeleteContents)),
+                Expanded(
+                  child: Text(
+                    '${t.home.deleteFolder.alsoDeleteContents}\n'
+                    'Irá a la papelera durante 30 días.',
+                  ),
+                ),
               ],
             ),
       actions: [

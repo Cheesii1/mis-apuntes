@@ -5,6 +5,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+import 'package:saber/components/goodnotes/gn_trash.dart';
 import 'package:saber/components/home/delete_note_button.dart';
 import 'package:saber/components/home/export_note_button.dart';
 import 'package:saber/components/home/grid_folders.dart';
@@ -151,6 +152,8 @@ class _BrowsePageState extends State<BrowsePage> {
               ),
               const SizedBox(width: 4),
               const BrowseSortButton(),
+              const SizedBox(width: 8),
+              GnTrashButton(onClosed: findChildrenOfPath),
               const SizedBox(width: 8),
               const HomeLayoutButton(),
               const SizedBox(width: 8),

@@ -66,6 +66,7 @@ import 'package:saber/data/goodnotes/selection_ops.dart';
 import 'package:saber/data/goodnotes/shape_tool.dart';
 import 'package:saber/data/goodnotes/sticker_store.dart';
 import 'package:saber/data/nextcloud/saber_syncer.dart';
+import 'package:saber/data/goodnotes/trash.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/routes.dart';
 import 'package:saber/data/tools/_tool.dart';
@@ -646,6 +647,10 @@ class EditorState extends State<Editor>
 
         // insert the page at the correct index
         coreInfo.pages.insert(historic.pageIndex, historic.page);
+        // it is back, so it isn't in the trash
+        _trashedPages
+            .remove(historic.page)
+            ?.then((entry) => entry == null ? null : GnTrash.destroy(entry));
 
         // fix the page indices of all following pages
         for (int i = historic.pageIndex + 1; i < coreInfo.pages.length; ++i) {
@@ -773,6 +778,10 @@ class EditorState extends State<Editor>
     if (_typing != null) setState(_finishTyping);
     if (!history.canRedo) return;
     final historic = history.redo();
+    if (historic case HistoricPageDelete(:final page)) {
+      final index = coreInfo.pages.indexOf(page);
+      if (index >= 0) _keepPage(index);
+    }
     undo(historic.reverse());
   }
 
@@ -3363,8 +3372,24 @@ class EditorState extends State<Editor>
       !(pageIndex == coreInfo.pages.length - 1 &&
           coreInfo.pages[pageIndex].isDisposable);
 
+  /// The copies in the trash of the pages deleted here, to take them out if
+  /// the deletion is undone.
+  final _trashedPages = <EditorPage, Future<GnTrashEntry?>>{};
+
+  void _keepPage(int pageIndex) {
+    _trashedPages[coreInfo.pages[pageIndex]] =
+        GnTrash.keepPage(coreInfo, pageIndex).then(
+          (entry) => entry,
+          onError: (Object e, StackTrace st) {
+            log.severe('Failed to keep a deleted page: $e', e, st);
+            return null;
+          },
+        );
+  }
+
   void deletePage(int pageIndex) => setState(() {
     if (coreInfo.readOnly) return;
+    _keepPage(pageIndex);
     final page = coreInfo.pages.removeAt(pageIndex);
     createPage(pageIndex - 1);
     _renumberPages();

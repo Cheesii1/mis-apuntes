@@ -18,6 +18,7 @@ import 'package:saber/components/home/sort_button.dart';
 import 'package:saber/data/nextcloud/saber_syncer.dart';
 import 'package:saber/data/goodnotes/folder_style.dart';
 import 'package:saber/data/goodnotes/open_tabs.dart';
+import 'package:saber/data/goodnotes/trash.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/i18n/strings.g.dart';
 import 'package:saber/pages/editor/editor.dart';
@@ -464,15 +465,18 @@ class FileManager {
     return toPath;
   }
 
+  /// Notes and their files go to the [GnTrash], unless [keepInTrash] is false.
   static Future deleteFile(
     String filePath, {
     bool alsoUpload = true,
     bool alsoDeleteAssets = true,
+    bool keepInTrash = true,
   }) async {
     filePath = _sanitisePath(filePath);
 
     final file = getFile(filePath);
     if (!file.existsSync()) return;
+    if (keepInTrash) await GnTrash.keepFile(filePath, file);
     await file.delete();
 
     if (alsoUpload) syncer.uploader.enqueueRel(filePath);
@@ -494,9 +498,17 @@ class FileManager {
       final previewFile = getFile('$filePath.p');
       await Future.wait([
         for (final assetNumber in assets)
-          deleteFile('$filePath.$assetNumber', alsoDeleteAssets: false),
+          deleteFile(
+            '$filePath.$assetNumber',
+            alsoDeleteAssets: false,
+            keepInTrash: keepInTrash,
+          ),
         if (previewFile.existsSync())
-          deleteFile('$filePath.p', alsoDeleteAssets: false),
+          deleteFile(
+            '$filePath.p',
+            alsoDeleteAssets: false,
+            keepInTrash: keepInTrash,
+          ),
       ]);
     }
   }
@@ -510,7 +522,8 @@ class FileManager {
     for (int assetNumber = numAssets; true; assetNumber++) {
       final assetPath = '$filePath.$assetNumber';
       if (getFile(assetPath).existsSync()) {
-        futures.add(deleteFile(assetPath));
+        // left over from editing, not something the person deleted
+        futures.add(deleteFile(assetPath, keepInTrash: false));
       } else {
         break;
       }
@@ -579,6 +592,9 @@ class FileManager {
     final directory = Directory(documentsDirectory + directoryPath);
     if (!directory.existsSync()) return;
 
+    // the folder is kept whole, not as loose notes
+    await GnTrash.keepFolder(directoryPath, directory);
+
     if (recursive) {
       // call [deleteFile] on all files that are descendants of the directory
       await for (final entity in directory.list(recursive: true)) {
@@ -588,6 +604,7 @@ class FileManager {
             entity.path
                 .substring(documentsDirectory.length)
                 .replaceAll('\\', '/'),
+            keepInTrash: false,
           );
         }
       }

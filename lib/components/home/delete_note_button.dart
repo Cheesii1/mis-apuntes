@@ -74,6 +74,7 @@ class _DeleteNoteDialogState extends State<_DeleteNoteDialog> {
         title: Text(
           t.home.deleteNoteDialog.confirmDelete(n: widget.filesToDelete.length),
         ),
+        subtitle: const Text('Irá a la papelera durante 30 días.'),
       ),
       actions: [
         CupertinoDialogAction(

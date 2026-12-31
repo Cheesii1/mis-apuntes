@@ -5,6 +5,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/goodnotes/gn_trash.dart';
 import 'package:saber/components/home/delete_note_button.dart';
 import 'package:saber/components/home/export_note_button.dart';
 import 'package:saber/components/home/home_layout_button.dart';
@@ -120,13 +121,15 @@ class _RecentPageState extends State<RecentPage> {
             pinned: true,
             toolbarHeight: GnPageTitle.height,
             title: GnPageTitle(t.home.titles.home),
-            actions: const [
-              NewNoteButton(),
-              SizedBox(width: 4),
-              HomeLayoutButton(),
-              SizedBox(width: 8),
-              SyncingButton(),
-              SizedBox(width: 8),
+            actions: [
+              const NewNoteButton(),
+              const SizedBox(width: 4),
+              GnTrashButton(onClosed: findRecentlyAccessedNotes),
+              const SizedBox(width: 4),
+              const HomeLayoutButton(),
+              const SizedBox(width: 8),
+              const SyncingButton(),
+              const SizedBox(width: 8),
             ],
           ),
           if (failed) ...[
