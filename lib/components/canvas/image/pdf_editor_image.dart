@@ -142,6 +142,34 @@ class PdfEditorImage extends EditorImage {
     await _pdfDocument.value!.pages[pdfPage].ensureLoaded();
   }
 
+  /// The letters of this PDF page and where they are on a note page of
+  /// [pageSize], on which it is shown whole and centered.
+  Future<List<({String char, Rect rect})>> letters(Size pageSize) async {
+    final document = _pdfDocument.value ??= await assetCache.pdfDocumentCache
+        .load(pdfFile?.path ?? 'inline_pdf_$id.pdf', pdfBytes: pdfBytes);
+    final page = document.pages[pdfPage];
+    final text = await page.loadStructuredText(ensureLoaded: true);
+
+    final scale = min(
+      pageSize.width / page.width,
+      pageSize.height / page.height,
+    );
+    final shown = Size(page.width * scale, page.height * scale);
+    final corner = Offset(
+      (pageSize.width - shown.width) / 2,
+      (pageSize.height - shown.height) / 2,
+    );
+    return [
+      for (var i = 0; i < text.fullText.length; i++)
+        (
+          char: text.fullText[i],
+          rect: text.charRects[i]
+              .toRect(page: page, scaledPageSize: shown)
+              .shift(corner),
+        ),
+    ];
+  }
+
   @override
   Future<void> loadIn() async => await super.loadIn();
 

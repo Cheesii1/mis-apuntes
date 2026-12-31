@@ -19,9 +19,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
 import 'package:saber/data/goodnotes/page_bounds.dart';
+import 'package:saber/data/goodnotes/smart_highlight.dart';
 import 'package:saber/data/goodnotes/open_document.dart';
 import 'package:saber/components/canvas/_asset_cache.dart';
 import 'package:saber/components/canvas/_stroke.dart';
+import 'package:saber/components/canvas/_rectangle_stroke.dart';
+import 'package:saber/components/canvas/_circle_stroke.dart';
 import 'package:saber/components/canvas/canvas.dart';
 import 'package:saber/components/canvas/canvas_gesture_detector.dart';
 import 'package:saber/components/canvas/canvas_image.dart';
@@ -225,6 +228,57 @@ class EditorState extends State<Editor>
   /// used since the stylus rear-end and stylus button currently act the same.
   /// If we add customized button bindings, we may have to separate this again.
   var stylusButtonWasPressed = false;
+
+  /// The letters under the highlighter being drawn, on a page of a PDF.
+  Future<List<GnLetter>>? _lettersUnderStroke;
+
+  Future<List<GnLetter>> _readLetters(EditorPage page) async {
+    try {
+      return await gnPageLetters(page);
+    } catch (e, st) {
+      log.warning('No se pudo leer el texto del PDF', e, st);
+      return const [];
+    }
+  }
+
+  /// Puts the highlighter [strokes] that run over words straight onto them,
+  /// as a change of its own: undoing it gives the drawn strokes back.
+  /// A stroke not over words is tidied to [otherwise], if given.
+  Future<void> _snapToText(
+    EditorPage page,
+    List<Stroke> strokes,
+    Future<List<GnLetter>> read, {
+    Stroke? otherwise,
+  }) async {
+    final letters = await read;
+    if (!mounted || !strokes.every(page.strokes.contains)) return;
+
+    final drawn = <Stroke>[];
+    final marks = <Stroke>[];
+    for (final stroke in strokes) {
+      final found = gnSmartHighlight(stroke.centerLine, letters);
+      if (found.isEmpty) continue;
+      drawn.add(stroke);
+      marks.addAll([
+        for (final mark in found) gnMarkStroke(mark, like: stroke),
+      ]);
+    }
+
+    if (drawn.isNotEmpty) {
+      setState(() {
+        drawn.forEach(page.strokes.remove);
+        marks.forEach(page.insertStroke);
+        history.recordChange(HistoricReplace(removed: drawn, added: marks));
+      });
+    } else if (otherwise != null) {
+      setState(() => _swapStroke(page, strokes.single, otherwise));
+      _offerOwnStroke(otherwise, strokes.single);
+    } else {
+      return;
+    }
+    page.redrawStrokes();
+    autosaveAfterDelay();
+  }
 
   /// Pieces of the stroke being drawn, cut where the pen left the page.
   final _pieces = <Stroke>[];
@@ -793,6 +847,13 @@ class EditorState extends State<Editor>
     history.canRedo = false;
     _pieces.clear();
     _offPage = null;
+    // read while the stroke is drawn, to be ready when the pen lifts
+    _lettersUnderStroke =
+        currentTool is Highlighter &&
+            stows.gnSnapHighlighter.value &&
+            page.backgroundImage is PdfEditorImage
+        ? _readLetters(page)
+        : null;
     if (currentTool is Eraser) _showEraser(page, position);
 
     if (currentTool is Pen) {
@@ -1021,6 +1082,8 @@ class EditorState extends State<Editor>
         final held = _hold.shape;
         _hold.cancel();
         if (held != null) newStroke = held;
+        final letters = _lettersUnderStroke;
+        _lettersUnderStroke = null;
 
         // a stroke that left the page came out in pieces: one change for all
         if (_pieces.isNotEmpty) {
@@ -1030,6 +1093,9 @@ class EditorState extends State<Editor>
           }
           createPage(dragPageIndex!);
           history.recordChange(HistoricAdd(strokes: [..._pieces], images: []));
+          if (letters != null) {
+            unawaited(_snapToText(page, [..._pieces], letters));
+          }
           _pieces.clear();
           _offPage = null;
           page.redrawStrokes();
@@ -1068,7 +1134,12 @@ class EditorState extends State<Editor>
         createPage(newStroke.pageIndex);
         page.insertStroke(newStroke);
         history.recordChange(HistoricAdd(strokes: [newStroke], images: []));
-        if (tidied != null) {
+        if (letters != null &&
+            newStroke is! CircleStroke &&
+            newStroke is! RectangleStroke) {
+          // onto the words if it runs over some, else tidied like any other
+          unawaited(_snapToText(page, [newStroke], letters, otherwise: tidied));
+        } else if (tidied != null) {
           // a change of its own, so that undoing it brings the drawing back
           _swapStroke(page, newStroke, tidied);
           _offerOwnStroke(tidied, newStroke);

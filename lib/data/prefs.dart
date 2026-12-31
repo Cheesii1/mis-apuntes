@@ -235,6 +235,13 @@ class Stows {
     volatile: !_isOnMainIsolate,
   );
 
+  /// The highlighter settles on the words of a PDF.
+  final gnSnapHighlighter = PlainStow(
+    'gnSnapHighlighter',
+    true,
+    volatile: !_isOnMainIsolate,
+  );
+
   /// The size (small, middle, big) and color of new text boxes.
   final gnTextSize = PlainStow('gnTextSize', 1, volatile: !_isOnMainIsolate);
   final gnTextColor = PlainStow(
