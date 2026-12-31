@@ -41,7 +41,12 @@ class CanvasHud extends HookWidget {
 
     /// A timer to set the opacity to 0 after inactivity
     final hideTimer = useRef<Timer?>(null);
-    useEffect(() => hideTimer.value?.cancel, [hideTimer.value]);
+    // whichever timer is running when the page is left
+    useEffect(
+      () =>
+          () => hideTimer.value?.cancel(),
+      const [],
+    );
 
     void onTransform() {
       opacity.value = 1;

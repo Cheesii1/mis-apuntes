@@ -1938,6 +1938,9 @@ class EditorState extends State<Editor>
       onHoverAt: onHoverAt,
       onFingerTap: onFingerTap,
       onFirstFinger: onFirstFinger,
+      onPullNewPage: coreInfo.readOnly
+          ? null
+          : () => insertPageAfter(coreInfo.pages.length - 1),
       onStylusButtonChanged: onStylusButtonChanged,
       updatePointerData: updatePointerData,
       undo: undo,

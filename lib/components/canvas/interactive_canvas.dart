@@ -17,6 +17,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/data/goodnotes/pull_new_page.dart';
 import 'package:vector_math/vector_math_64.dart' show Matrix4, Quad, Vector3;
 
 typedef InteractiveCanvasViewerWidgetBuilder = Widget Function(
@@ -43,6 +44,7 @@ class InteractiveCanvasViewer extends StatefulWidget {
     this.onDrawEnd,
     this.onDrawStart,
     this.onDrawUpdate,
+    this.pullNewPage,
     this.panEnabled = true,
     this.scaleEnabled = true,
     this.scaleFactor = kDefaultMouseScrollToScaleFactor,
@@ -90,6 +92,7 @@ class InteractiveCanvasViewer extends StatefulWidget {
     this.onDrawEnd,
     this.onDrawStart,
     this.onDrawUpdate,
+    this.pullNewPage,
     this.panEnabled = true,
     this.scaleEnabled = true,
     this.scaleFactor = 200.0,
@@ -115,6 +118,9 @@ class InteractiveCanvasViewer extends StatefulWidget {
        ),
        constrained = false,
        child = null;
+
+  /// Told when the view is pulled past its end.
+  final PullNewPage? pullNewPage;
 
   /// The alignment of the child's origin, relative to the size of the box.
   final Alignment? alignment;
@@ -751,6 +757,9 @@ class _InteractiveCanvasViewerState extends State<InteractiveCanvasViewer>
   // Handle an update to an ongoing gesture. All of pan, scale, and rotate are
   // handled with GestureDetector's scale gesture.
   void _onScaleUpdate(ScaleUpdateDetails details) {
+    // the rest of the gesture that added a page leaves the view to show it
+    if (widget.pullNewPage?.done ?? false) return;
+
     final double scale = _transformer.value.getMaxScaleOnAxis();
     _scaleAnimationFocalPoint = details.localFocalPoint;
     final Offset focalPointScene = _transformer.toScene(
@@ -840,12 +849,40 @@ class _InteractiveCanvasViewerState extends State<InteractiveCanvasViewer>
           _referenceFocalPoint = _transformer.toScene(details.localFocalPoint);
         }
     }
+
+    _reportPull(details);
+  }
+
+  /// How many screen pixels the view can still scroll before its end.
+  double get _pixelsToEnd {
+    final Quad viewport = _transformViewport(_transformer.value, _viewport);
+    final double bottom = math.max(viewport.point2.y, viewport.point3.y);
+    return math.max(
+      0,
+      (_boundaryRect.bottom - bottom) * _transformer.value.getMaxScaleOnAxis(),
+    );
+  }
+
+  void _reportPull(ScaleUpdateDetails details) {
+    final pull = widget.pullNewPage;
+    if (pull == null || isCurrentGestureADrawGesture) return;
+    // fingers that pinch are zooming, not pulling
+    if ((details.scale - 1).abs() > 0.1) return pull.cancel();
+    pull.drag(dy: details.focalPointDelta.dy, toEnd: _pixelsToEnd);
   }
 
   // Handle the end of a gesture of _GestureType. All of pan, scale, and rotate
   // are handled with GestureDetector's scale gesture.
   void _onScaleEnd(ScaleEndDetails details) {
     widget.onInteractionEnd?.call(details);
+
+    final addedPage = widget.pullNewPage?.done ?? false;
+    widget.pullNewPage?.release();
+    if (addedPage) {
+      // no fling: the view is already on its way to the new page
+      _currentAxis = null;
+      return;
+    }
 
     if (isCurrentGestureADrawGesture) {
       isCurrentGestureADrawGesture = false;
@@ -938,6 +975,11 @@ class _InteractiveCanvasViewerState extends State<InteractiveCanvasViewer>
           !HardwareKeyboard.instance.isMetaPressed) {
         // Scroll without Ctrl pressed, so treat it as a pan.
         if (!_gestureIsSupported(_GestureType.pan)) return;
+        if (widget.pullNewPage?.done ?? false) {
+          // still the same spin of the wheel: it goes on waiting for a pause
+          widget.pullNewPage!.wheel(dy: event.scrollDelta.dy, toEnd: 0);
+          return;
+        }
 
         final Offset localDelta = PointerEvent.transformDeltaViaPositions(
           untransformedEndPosition: global + event.scrollDelta,
@@ -954,6 +996,10 @@ class _InteractiveCanvasViewerState extends State<InteractiveCanvasViewer>
         _transformer.value = _matrixTranslate(
           _transformer.value,
           newFocalPointScene - focalPointScene,
+        );
+        widget.pullNewPage?.wheel(
+          dy: event.scrollDelta.dy,
+          toEnd: _pixelsToEnd,
         );
 
         return;

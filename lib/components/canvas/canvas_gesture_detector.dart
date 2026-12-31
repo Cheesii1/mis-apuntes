@@ -7,14 +7,16 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:keybinder/keybinder.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:saber/components/goodnotes/gn_top_bar.dart';
-import 'package:saber/components/goodnotes/gn_zoom_pill.dart';
-import 'package:saber/data/goodnotes/finger_taps.dart';
 import 'package:saber/components/canvas/hud/canvas_hud.dart';
 import 'package:saber/components/canvas/interactive_canvas.dart';
+import 'package:saber/components/goodnotes/gn_pull_hint.dart';
+import 'package:saber/components/goodnotes/gn_top_bar.dart';
+import 'package:saber/components/goodnotes/gn_zoom_pill.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/extensions/change_notifier_extensions.dart';
 import 'package:saber/data/extensions/matrix4_extensions.dart';
+import 'package:saber/data/goodnotes/finger_taps.dart';
+import 'package:saber/data/goodnotes/pull_new_page.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/pages/editor/editor.dart';
 import 'package:vector_math/vector_math_64.dart';
@@ -34,6 +36,7 @@ class CanvasGestureDetector extends StatefulWidget {
     required this.onHoverAt,
     required this.onFingerTap,
     required this.onFirstFinger,
+    this.onPullNewPage,
     required this.onStylusButtonChanged,
     required this.undo,
     required this.redo,
@@ -69,6 +72,9 @@ class CanvasGestureDetector extends StatefulWidget {
 
   /// A finger touched the screen, with no other one on it.
   final VoidCallback onFirstFinger;
+
+  /// Adds a page at the end. Null where the note can't have more pages.
+  final VoidCallback? onPullNewPage;
   final ValueChanged<bool> onStylusButtonChanged;
 
   final VoidCallback undo;
@@ -158,8 +164,59 @@ class CanvasGestureDetector extends StatefulWidget {
   }
 }
 
-class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
+class CanvasGestureDetectorState extends State<CanvasGestureDetector>
+    with SingleTickerProviderStateMixin {
   late var containerBounds = const BoxConstraints();
+
+  late final _pull = PullNewPage(onAdd: _addPulledPage);
+  AnimationController? _reveal;
+  late Animation<double> _slideTo;
+
+  void _slide() {
+    final moved = widget._transformationController.value.clone();
+    final now = moved.getTranslation();
+    moved.setTranslationRaw(now.x, _slideTo.value, now.z);
+    widget._transformationController.value = moved;
+  }
+
+  void _addPulledPage() {
+    final addPage = widget.onPullNewPage;
+    if (addPage == null) return;
+    unawaited(HapticFeedback.mediumImpact());
+    addPage();
+    // it can be shown once it is laid out
+    WidgetsBinding.instance.addPostFrameCallback((_) => _revealLastPage());
+  }
+
+  /// Slides to the last page, without changing the zoom.
+  void _revealLastPage() {
+    if (!mounted) return;
+    double topOf(int index) => CanvasGestureDetector.getTopOfPage(
+      pageIndex: index,
+      pages: widget.pages,
+      screenWidth: containerBounds.maxWidth,
+    );
+    final matrix = widget._transformationController.value;
+    final scale = matrix.approxScale;
+    final from = matrix.getTranslation().y;
+    // there are two gaps above the first page, and one more below the last
+    const above = Editor.gapBetweenPages * 2;
+    final end =
+        containerBounds.maxHeight -
+        scale * (topOf(widget.pages.length) + above + Editor.gapBetweenPages);
+    final pageAtTop = -scale * (topOf(widget.pages.length - 1) + above) + 40;
+    final to = min(from, max(pageAtTop, min(end, 0.0)));
+
+    final controller = _reveal ??= AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 350),
+    )..addListener(_slide);
+    _slideTo = Tween(
+      begin: from,
+      end: to,
+    ).chain(CurveTween(curve: Curves.easeOutCubic)).animate(controller);
+    controller.forward(from: 0);
+  }
 
   /// If zooming is locked, this is the zoom level.
   /// Otherwise, this is null.
@@ -507,6 +564,8 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
         Listener(
           onPointerDown: (event) {
             _taps.down(event);
+            // a new touch takes over the view
+            _reveal?.stop();
             if (_taps.fingers == 1 && event.kind == .touch) {
               widget.onFirstFinger();
             }
@@ -549,6 +608,9 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
                             widget._transformationController,
 
                         isDrawGesture: widget.isDrawGesture,
+                        pullNewPage: widget.onPullNewPage == null
+                            ? null
+                            : _pull,
                         onInteractionEnd: widget.onInteractionEnd,
                         onDrawStart: widget.onDrawStart,
                         onDrawUpdate: widget.onDrawUpdate,
@@ -570,6 +632,25 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
             ),
           ),
         ),
+        if (widget.onPullNewPage != null)
+          Positioned(
+            left: 8,
+            right: 8,
+            bottom: 64,
+            child: IgnorePointer(
+              child: ListenableBuilder(
+                listenable: _pull,
+                builder: (context, _) => Center(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 150),
+                    child: _pull.waiting
+                        ? const GnPullHint(key: Key('gn-pull-new-page'))
+                        : const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            ),
+          ),
         if (stows.gnZoomControl.value)
           Positioned(
             // undo and redo float on the left of narrow screens
@@ -612,6 +693,8 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
       widget.filePath,
       widget._transformationController.value,
     );
+    _reveal?.dispose();
+    _pull.dispose();
     widget._transformationController.removeListener(onTransformChanged);
     widget._transformationController.dispose();
     _removeKeybindings();
